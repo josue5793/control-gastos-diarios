@@ -52,8 +52,9 @@ Abrir app → (si bloqueo activo) huella/PIN → Inicio (tarjeta de balance)
 | v1.1 | Publicada | Configuración, bloqueo huella/PIN, actualizador automático; repo hecho público para el actualizador |
 | v1.2 | Publicada | Visual: tarjeta bancaria clara, botones ingreso/egreso, categorías con color, dona/barras, sin animaciones |
 | v1.3 | Publicada | Montos sin ambigüedad (`150,50`), separador de miles, selector de fecha + validación ISO, backoff de PIN, respaldo sin datos, versión única (`version.properties`) |
-| v1.4 | Publicada como [Release Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.4); prueba en teléfono pendiente | Icono de Josué (moneda dorada `$` sobre azul) en todas las densidades + adaptativo |
-| v1.5 | Publicada como [Release Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.5); prueba en teléfono pendiente | Capturas permitidas por defecto (bloqueo opcional en Ajustes), chips de categoría legibles, fecha visible dd/mm/aa con hoy por defecto (ISO interno), novedades en Actualizaciones, LOGS ver/copiar/enviar |
+| v1.4 | Publicada; prueba en teléfono pendiente | Icono de Josué (moneda dorada `$` sobre azul) en todas las densidades + adaptativo |
+| v1.5 | Publicada; captura en teléfono confirmó textos de categorías recortados | Capturas permitidas por defecto (bloqueo opcional en Ajustes), contraste de categorías, fecha visible dd/mm/aa con hoy por defecto (ISO interno), novedades en Actualizaciones, LOGS ver/copiar/enviar |
+| v1.6 | Publicada como [Release Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.6); prueba en teléfono pendiente | Tarjetas de categorías en 3 columnas × 3 filas, 68 dp, icono y nombre completos en dos líneas, autoajuste de texto y formulario desplazable |
 
 Todas comparten la **misma llave de firma**: cada versión instala encima de
 la anterior conservando `gastos.db`. Nunca publicar una actualización firmada
@@ -96,8 +97,8 @@ misma versión que el código) y con Release Latest de un solo APK.
 
 ## Pendientes y candidatas (sin construir hasta que Josué lo pida)
 
-1. Prueba en teléfono de v1.5 (capturas sí/no según ajuste, chips legibles, fecha dd/mm/aa, novedades, LOGS), ya publicada
-   como Release Latest.
+1. Prueba en teléfono de v1.6: tarjetas de categorías con icono y nombre
+   completos al registrar/editar, guardado correcto y datos intactos.
 2. Confirmación al borrar + «Deshacer» temporal.
 3. Búsqueda/filtros de historial por mes/categoría y carga por páginas.
 4. Importar/restaurar CSV y respaldo a archivo real.

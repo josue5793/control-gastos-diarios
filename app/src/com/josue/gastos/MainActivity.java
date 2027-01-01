@@ -29,11 +29,9 @@ public class MainActivity extends Activity {
   static final String URL_RELEASES="https://api.github.com/repos/josue5793/control-gastos-diarios/releases/latest";
   static final String[] CATS={"Comida","Transporte","Casa","Salud","Escuela","Trabajo","Ventas","Sueldo","Otro"};
   static final String NOVEDADES=
-    "• Capturas de pantalla permitidas por defecto; en Ajustes puedes bloquearlas.\n"+
-    "• Textos de las categorías con contraste legible al registrar.\n"+
-    "• Fecha visible dd/mm/aa (hoy por defecto); por dentro sigue ISO.\n"+
-    "• Resumen de novedades en la zona de actualizaciones.\n"+
-    "• LOGS de errores en Ajustes: ver, copiar y enviar.";
+    "• Tarjetas de categorías corregidas: icono y nombre completos, sin textos recortados.\n"+
+    "• Categorías en 3 columnas con tarjetas más altas y legibles en el teléfono.\n"+
+    "• Se mantienen capturas permitidas, fecha dd/mm/aa y LOGS de la v1.5.";
   static final int AZUL=0xFF2E6BC4, VERDE=0xFF1E9E6A, ROJO=0xFFE05252, TEXTO=0xFF16324F, GRIS=0xFF5B7186;
 
   protected void onCreate(Bundle b){ super.onCreate(b);
@@ -272,7 +270,8 @@ public class MainActivity extends Activity {
       GradientDrawable g=new GradientDrawable(); g.setColor(pastel); g.setCornerRadius(dp(14));
       g.setStroke(dp(i==sel?3:1),base);
       chips.get(i).setBackground(g);
-      chips.get(i).setText((i==sel?"✓ ":"")+icono(CATS[i])+" "+CATS[i]);
+      chips.get(i).setText((i==sel?"✓ ":"")+icono(CATS[i])+"\n"+CATS[i]);
+      chips.get(i).setContentDescription(CATS[i]+(i==sel?", seleccionada":""));
     }
   }
   void formulario(Object[] m){ formulario(m,-1); }
@@ -291,24 +290,35 @@ public class MainActivity extends Activity {
       cat.setSelection(Arrays.asList(CATS).indexOf(m[3])); nota.setText((String)m[4]);
       fecha.setTag((String)m[5]); fecha.setText(Calculos.fechaVisible((String)m[5])); }
     f.addView(tipo); f.addView(monto);
-    LinearLayout chips1=new LinearLayout(this), chips2=new LinearLayout(this);
+    // 3 columnas x 3 filas: en teléfono cada tarjeta queda ancha y alta
+    // para mostrar icono y nombre completos (antes 5 por fila recortaba).
+    LinearLayout[] filasChips=new LinearLayout[3];
+    for(int r=0;r<filasChips.length;r++) filasChips[r]=new LinearLayout(this);
     List<Button> chips=new ArrayList<>();
     for(int i=0;i<CATS.length;i++){ final int idx=i;
-      Button chip=new Button(this); chip.setAllCaps(false); chip.setTextSize(12);
+      Button chip=new Button(this); chip.setAllCaps(false); chip.setTextSize(13);
       chip.setTypeface(Typeface.DEFAULT_BOLD); chip.setTextColor(TEXTO);
+      chip.setGravity(Gravity.CENTER); chip.setSingleLine(false); chip.setMaxLines(2);
+      chip.setEllipsize(null); chip.setIncludeFontPadding(true);
+      // En pantallas estrechas o fuente grande reduce hasta 10sp antes que recortar.
+      chip.setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+      chip.setMinHeight(0); chip.setMinimumHeight(0);
+      chip.setMinWidth(0); chip.setMinimumWidth(0);
+      chip.setPadding(dp(2),dp(4),dp(2),dp(4));
       chip.setOnClickListener(v->{ cat.setSelection(idx); pintarChips(chips,cat); });
       chips.add(chip);
-      LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(0,dp(44),1);
-      clp.setMargins(dp(2),dp(2),dp(2),dp(2));
-      (i<5?chips1:chips2).addView(chip,clp); }
+      LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(0,dp(68),1);
+      clp.setMargins(dp(3),dp(3),dp(3),dp(3));
+      filasChips[i/3].addView(chip,clp); }
     pintarChips(chips,cat);
     cat.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
       public void onItemSelected(AdapterView<?> p,View v,int pos,long id){ pintarChips(chips,cat); }
       public void onNothingSelected(AdapterView<?> p){}
     });
-    f.addView(chips1); f.addView(chips2);
+    for(LinearLayout fila:filasChips) f.addView(fila);
     f.addView(cat); f.addView(nota); f.addView(fecha);
-    AlertDialog.Builder d=new AlertDialog.Builder(this).setTitle(m==null?"Registrar movimiento":"Editar movimiento").setView(f)
+    ScrollView scrollFormulario=new ScrollView(this); scrollFormulario.addView(f);
+    AlertDialog.Builder d=new AlertDialog.Builder(this).setTitle(m==null?"Registrar movimiento":"Editar movimiento").setView(scrollFormulario)
       .setPositiveButton("Guardar",(x,w)->{
         try{ long cent=Calculos.parsearMonto(monto.getText().toString());
           String fechaIso=fecha.getTag() instanceof String?(String)fecha.getTag():"";

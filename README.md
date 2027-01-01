@@ -9,12 +9,12 @@ que consulta GitHub Releases.
 - **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código; nunca datos)
 - **Descargas:** https://github.com/josue5793/control-gastos-diarios/releases
 - **Paquete:** `com.josue.gastos` · Android 8.0+ (API 26) · Java 17, sin Gradle, sin Kotlin, sin AndroidX
-- **Versión actual:** v1.5 (versionCode 6), ver `version.properties` · **Release Latest:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.5
+- **Versión actual:** v1.6 (versionCode 7), ver `version.properties` · **Release Latest:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.6
 
 ## Documentación
 
 - [PLAN.md](PLAN.md) — propósito, filosofía, flujo de trabajo, decisiones y pendientes.
-- [INFORME-TECNICO.md](INFORME-TECNICO.md) — informe técnico vigente (hasta v1.5): arquitectura, datos, seguridad, actualizador, tests y limitaciones.
+- [INFORME-TECNICO.md](INFORME-TECNICO.md) — informe técnico vigente (hasta v1.6): arquitectura, datos, seguridad, actualizador, tests y limitaciones.
 - [INFORME-TECNICO-v1.2.md](INFORME-TECNICO-v1.2.md) — informe histórico de la v1.2 (foto de ese momento; varias limitaciones ahí ya se corrigieron en v1.3).
 
 ## Historial de versiones
@@ -30,7 +30,8 @@ los datos, sin desinstalar.
 | v1.2 | 3 | 1 ene 2027 | Visual: tarjeta bancaria clara, botones ingreso/egreso, categorías con color, dona/barras, sin animaciones | [v1.2](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.2) |
 | v1.3 | 4 | 1 ene 2027 | Montos sin ambigüedad, separador de miles, selector de fecha, backoff de PIN, respaldo sin datos, versión única | [v1.3](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.3) |
 | v1.4 | 5 | 1 ene 2027 | Nuevo icono de Josué (moneda dorada `$` sobre azul), todas las densidades + adaptativo | [v1.4](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.4) |
-| v1.5 | 6 | 1 ene 2027 | Capturas permitidas (bloqueo opcional en Ajustes), contraste de categorías, fecha dd/mm/aa, novedades en Actualizaciones, LOGS copiar/enviar | [v1.5 Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.5) |
+| v1.5 | 6 | 1 ene 2027 | Capturas permitidas (bloqueo opcional en Ajustes), contraste de categorías, fecha dd/mm/aa, novedades en Actualizaciones, LOGS copiar/enviar | [v1.5](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.5) |
+| v1.6 | 7 | 1 ene 2027 | Tarjetas de categorías corregidas: 3 columnas, icono y nombre completos sin recortes | [v1.6 Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.6) |
 
 ## MVP 1.0 (1 ene 2027)
 - Inicio: balance de hoy y del mes, ingresos/egresos, movimientos de hoy.
@@ -66,7 +67,7 @@ los datos, sin desinstalar.
 - Misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.2 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones.
 
 ## v1.4 (1 ene 2027) — Icono de Josué
-- 🚀 **Release Latest publicada:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.4 (asset único `gastos-diarios-1.5.apk`).
+- 🚀 **Release Latest publicada:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.4 (asset único `gastos-diarios-1.4.apk`).
 - 🪙 **Nuevo icono**: cuadrado azul con moneda dorada `$` (imagen de Josué), en todas las densidades (legacy 48–192 px) y **adaptativo** API 26+ (fondo azul `#214E78` + moneda centrada en zona segura, también `roundIcon`).
 - Fuente reproducible en el repo: `app/icono-fuente.png.b64` (PNG 512×512 en base64); `herramientas/generar_icono.py` regenera los PNG al compilar (`compilar.sh`), sin binarios sueltos ni datos.
 - Misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.3 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones.
@@ -78,6 +79,12 @@ los datos, sin desinstalar.
 - ⬆️ **Zona de actualizaciones con resumen**: Ajustes → Actualizaciones muestra «Novedades de esta versión» con lo que hace la app en la versión instalada.
 - 🧾 **LOGS de errores** en Ajustes: captura errores no capturados y errores clave (guardar, biometría, buscar/descargar/verificar/instalar actualización) en un archivo local con fecha `dd/mm/aa`, hora, versión y detalle; botones **Ver / Copiar / Enviar / Borrar**. Tope ~100 KB (se conserva lo reciente) y fuera del respaldo. No registra montos, notas ni PIN.
 - Misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.4 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones. Tests 41/41.
+
+## v1.6 (1 ene 2027) — Tarjetas de categorías legibles
+- 🎨 Corrección desde la captura en teléfono de Josué: en v1.5 las tarjetas de colores iban 5 por fila (44 dp de alto, icono y nombre en una línea) y los nombres salían recortados.
+- Ahora van **3 columnas × 3 filas**, tarjetas de **68 dp** con el **icono en la primera línea y el nombre completo en la segunda**, texto oscuro en negrita de 13 sp con autoajuste (mínimo 10 sp en pantallas estrechas o fuente grande) y sin elipsis.
+- El formulario del diálogo ahora tiene desplazamiento vertical para que las tarjetas más altas no empujen nota, fecha ni botones fuera de pantallas pequeñas.
+- Misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.5 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones. Tests 41/41.
 
 ## Privacidad y seguridad (resumen)
 
@@ -101,12 +108,12 @@ cd ~/workspace/control-gastos
 # Verificación manual opcional:
 export PATH=$HOME/workspace/android-tools/jdk17/bin:$PATH
 BT=~/workspace/android-tools/sdk/build-tools/34.0.0
-$BT/apksigner verify --verbose --print-certs gastos-diarios-1.5.apk
-$BT/aapt2 dump badging gastos-diarios-1.5.apk | head -1
-sha256sum gastos-diarios-1.5.apk
+$BT/apksigner verify --verbose --print-certs gastos-diarios-1.6.apk
+$BT/aapt2 dump badging gastos-diarios-1.6.apk | head -1
+sha256sum gastos-diarios-1.6.apk
 ```
 
-Tests: `tests/TestCalculos.java` (41/41 en v1.5; los ejecuta `compilar.sh`).
+Tests: `tests/TestCalculos.java` (41/41 en v1.6; los ejecuta `compilar.sh`).
 
 ## Publicación (disciplina de release)
 
@@ -118,5 +125,5 @@ Tests: `tests/TestCalculos.java` (41/41 en v1.5; los ejecuta `compilar.sh`).
 
 ## Pendiente
 
-- Prueba en teléfono de v1.5: actualizar encima (o vía actualizador), captura de pantalla permitida, activar/desactivar bloqueo de capturas, chips legibles, fecha dd/mm/aa de hoy, novedades en Actualizaciones y LOGS (ver/copiar/enviar).
+- Prueba en teléfono de v1.6: actualizar encima (o vía actualizador), abrir Registrar/Editar y confirmar icono + nombre completos en las 9 tarjetas de categorías, guardar un movimiento y verificar datos intactos.
 - Mejoras candidatas (sin construir hasta que Josué lo pida): confirmación + deshacer al borrar, búsqueda/filtros en historial, importar/restaurar CSV, cifrado de la BD con AndroidKeyStore. Ver [PLAN.md](PLAN.md).

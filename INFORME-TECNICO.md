@@ -1,8 +1,8 @@
-# Informe técnico — Control Gastos Diarios (v1.0–v1.5)
+# Informe técnico — Control Gastos Diarios (v1.0–v1.6)
 
-**Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 1.5 (versionCode 6) · **Paquete:** `com.josue.gastos`
+**Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 1.6 (versionCode 7) · **Paquete:** `com.josue.gastos`
 **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código)
-**Releases:** https://github.com/josue5793/control-gastos-diarios/releases · **Latest v1.5:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.5
+**Releases:** https://github.com/josue5793/control-gastos-diarios/releases · **Latest v1.6:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.6
 
 Informe elaborado leyendo el código fuente real, verificando los APK y
 re-ejecutando los tests. Sustituye como documento vigente al
@@ -23,13 +23,13 @@ consulta GitHub Releases. Propósito, filosofía y prioridades en
 
 | Dato | Valor |
 |---|---|
-| APK v1.5 | `gastos-diarios-1.5.apk`, 411,211 bytes |
-| SHA-256 del APK v1.5 | `88c5a84615861eb118620ee59e4661f9f0a91e6dccd2a5bcc5247ba8e9e35a25` |
-| Certificado de firma (SHA-256) | `32a21b695368d6498d36c571f9e1b3629cccee6edb468bc951abfba1b70bbb92` (idéntico en v1.0–v1.5) |
+| APK v1.6 | `gastos-diarios-1.6.apk`, 411,211 bytes |
+| SHA-256 del APK v1.6 | `23151d35041d3e71fc06a724cb7b7d4c4f23c58ef60f5e78e73c7028461625d3` |
+| Certificado de firma (SHA-256) | `32a21b695368d6498d36c571f9e1b3629cccee6edb468bc951abfba1b70bbb92` (idéntico en v1.0–v1.6) |
 | Titular del certificado | CN=Josue Hernandez, O=Personal, C=MX (autofirmado) |
 | Android mínimo / objetivo / compilación | API 26 (Android 8.0) / API 34 / API 34 |
 | Lenguaje | Java 17, sin Kotlin, sin AndroidX, sin Gradle, sin dependencias |
-| Código propio | 683 líneas Java (4 clases) + 45 de tests + script de build e icono |
+| Código propio | 853 líneas Java (4 clases) + 56 de tests + script de build e icono |
 | Permisos | 3: `INTERNET`, `REQUEST_INSTALL_PACKAGES`, `USE_BIOMETRIC` |
 | Tests | 41/41 (los ejecuta `compilar.sh`) |
 | Animaciones | Ninguna (por decisión de Josué desde v1.2) |
@@ -44,18 +44,16 @@ consulta GitHub Releases. Propósito, filosofía y prioridades en
 | v1.3 | 4 | 37,519 | `79a06c9514ce015c32df460914553f0484b05b6f0bc39f4c9d8c2a09f95e32ad` | Montos, fecha, backoff PIN, respaldo sin datos, versión única |
 | v1.4 | 5 | 407,115 | `04e47eb4ea22f171d1c9a971780e0f7c6cceeee2c51dbcf06ddb3e1647db5f88` | Icono de Josué, todas las densidades + adaptativo |
 | v1.5 | 6 | 411,211 | `88c5a84615861eb118620ee59e4661f9f0a91e6dccd2a5bcc5247ba8e9e35a25` | Capturas permitidas/bloqueo opcional, contraste chips, fecha dd/mm/aa, novedades, LOGS |
+| v1.6 | 7 | 411,211 | `23151d35041d3e71fc06a724cb7b7d4c4f23c58ef60f5e78e73c7028461625d3` | Tarjetas de categorías 3×3, icono y nombre completos sin recortes |
 
-Las cinco comparten certificado de firma (verificado por digest en cada
+Las seis comparten certificado de firma (verificado por digest en cada
 APK): cada versión instala encima de la anterior conservando datos.
 
-Commits en `main`: `cebc92d` (MVP 1.0), `421d8a1` (icono generado si falta),
-`87c6ed1` (v1.1), `38c2415` (v1.2), `52572e1` (v1.3), `5787066` (v1.4).
-Releases publicadas y verificadas: v1.0, v1.1, v1.2, v1.3 y v1.4 (Latest
-en su momento, un APK por release). La v1.4 es la **Release Latest**
-(https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.4),
-con asset único `gastos-diarios-1.4.apk` cuyo tamaño y SHA-256 coinciden
-con la tabla anterior. Solo queda pendiente la prueba en el teléfono de
-Josué.
+Releases publicadas: v1.0–v1.6 (Latest en su momento, un APK por release).
+La v1.6 es la **Release Latest**
+(https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.6),
+con asset único `gastos-diarios-1.6.apk`. Solo queda pendiente la prueba
+en el teléfono de Josué de las tarjetas corregidas.
 
 ---
 
@@ -346,26 +344,47 @@ version.properties → manifiesto generado + Version.java + nombre del APK
   Copiar (portapapeles), Enviar (share text/plain) y Borrar. Sin montos,
   notas ni PIN en el log.
 
+## 8.2 Corrección v1.6 — tarjetas de categorías
+
+La captura real de Josué en v1.5 mostró el defecto: 5 tarjetas por fila,
+44 dp de alto e icono + nombre en una sola línea; en su teléfono cada
+tarjeta quedaba de unos 54–64 dp de ancho y los nombres (Comida,
+Transporte, Casa…) salían recortados vertical y horizontalmente.
+
+Corrección en `MainActivity.formulario()` / `pintarChips()`:
+- **3 columnas × 3 filas** (antes 5 + 4): en un teléfono de 360 dp cada
+  tarjeta mide ~90 dp de ancho; en 411 dp, ~107 dp.
+- **68 dp de alto** (antes 44), icono (con ✓ si está seleccionada) en la
+  primera línea y **nombre completo en la segunda**, centrado, sin elipsis.
+- Texto 13 sp en negrita con autoajuste uniforme 10–13 sp para pantallas
+  estrechas o fuente del sistema grande; padding mínimo y sin alturas/
+  anchos mínimos de `Button` que recorten.
+- Descripción de accesibilidad por tarjeta (nombre + «seleccionada»).
+- El formulario del diálogo va en `ScrollView`: las tarjetas más altas no
+  empujan nota, fecha ni botones fuera de pantallas pequeñas.
+- Sin cambios de datos, firma ni flujo: instala encima de v1.5.
+
 ## 9. Tests y verificación
 
-- `tests/TestCalculos.java`: **41/41** en v1.5 (33/33 en v1.3/v1.4; +8 de fecha dd/mm/aa), ejecutados
+- `tests/TestCalculos.java`: **41/41** en v1.6 (33/33 en v1.3/v1.4; +8 de fecha dd/mm/aa), ejecutados
   por `compilar.sh`. Cubren balance, formato con miles (positivo/negativo),
   parseo (`1,500`, `150,50`, `150.50`, `$1,234.50`, `-$1,234.50`) y rechazos
   ambiguos, escape CSV, comparación de versiones, PIN (validez, hash) y
   backoff (`Seguridad.esperaPinSegundos()`).
-- Verificado sobre cada APK v1.0–v1.4: paquete, versionCode/Name (desde
+- Verificado sobre los APK v1.5 y v1.6 (y en su momento v1.0–v1.4): paquete, versionCode/Name (desde
   v1.1), firma válida y certificado idéntico; SHA-256 de la tabla §1.
 - **No hay** tests de interfaz, base de datos, biometría ni actualizador:
   esas rutas solo se validan en el teléfono real.
-- **Pendiente de prueba en campo (Josué)**: v1.4 encima de v1.3 (o vía
-  actualizador), nuevo icono en el launcher, huella/PIN y datos intactos;
-  de v1.3, registrar `150,50` y `1,500`, selector de fecha y espera tras
-  fallar el PIN. Hasta esa prueba, «construida y publicada» no es
-  «verificada en su teléfono».
+- **Pendiente de prueba en campo (Josué)**: v1.6 encima de v1.5 (o vía
+  actualizador), abrir Registrar/Editar y confirmar icono + nombre
+  completos en las 9 tarjetas, guardar y verificar datos intactos. La
+  geometría se verificó por cálculo en anchos de 320/360/411 dp, pero
+  hasta esa prueba «construida y publicada» no es «verificada en su
+  teléfono».
 
 ---
 
-## 10. Limitaciones conocidas (código v1.4)
+## 10. Limitaciones conocidas (código v1.6)
 
 ### Funcionales
 1. **Borrar sin confirmación ni deshacer**: un toque en «Borrar» elimina al instante.
@@ -377,12 +396,12 @@ version.properties → manifiesto generado + Version.java + nombre del APK
 5. Una categoría desconocida en BD dejaría el spinner sin selección al editar.
 
 ### Técnicas
-6. `MainActivity` monolítica (519 líneas): UI + BD + seguridad + actualizador.
+6. `MainActivity` monolítica (658 líneas): UI + BD + seguridad + actualizador.
 7. Sin migraciones de BD versionadas ni índices (irrelevante al volumen actual).
 8. Rotación recrea la actividad: con bloqueo activo exige re-autenticar y el
    formulario abierto se pierde.
-9. Accesibilidad básica: iconos emoji sin descripción para lector de pantalla,
-   contraste justo en algunos colores de categoría.
+9. Accesibilidad básica: varios iconos emoji sin descripción para lector
+   de pantalla (las tarjetas de categoría sí la tienen desde v1.6).
 10. Sin CI; publicación manual con disciplina de release (README).
 
 ### Seguridad (resumen de §4.4)
@@ -397,6 +416,8 @@ version.properties → manifiesto generado + Version.java + nombre del APK
 - `allowBackup` con BD incluida → reglas de exclusión explícitas (v1.3).
 - Versión duplicada a mano → `version.properties` única (v1.3).
 - Icono provisional una densidad → icono de Josué, todas + adaptativo (v1.4).
+- Textos de categorías recortados (5 por fila) → tarjetas 3×3 de 68 dp
+  con icono y nombre completos (v1.6, desde captura real en teléfono).
 
 ---
 
@@ -424,12 +445,12 @@ version.properties → manifiesto generado + Version.java + nombre del APK
 
 ## 12. Conclusión
 
-De v1.0 a v1.4, Control Gastos Diarios creció de MVP local a app personal
-completa sin perder su filosofía: 683 líneas de Java sin dependencias, datos
+De v1.0 a v1.6, Control Gastos Diarios creció de MVP local a app personal
+completa sin perder su filosofía: 853 líneas de Java sin dependencias, datos
 locales en centavos enteros, bloqueo huella/PIN con backoff, actualizador
 que verifica paquete, versión y firma, visual claro sin animaciones e icono
 propio. Las debilidades del informe v1.2 más importantes (fecha, montos,
 PIN, respaldo, versión duplicada) se cerraron en v1.3; quedan conocidas y
 acotadas el borrado sin confirmación, la BD sin cifrar y el monolito. La
-siguiente validación real es la prueba de Josué en su teléfono con v1.4
-instalada encima.
+siguiente validación real es la prueba de Josué en su teléfono con v1.6
+instalada encima, revisando las tarjetas de categorías.
