@@ -10,7 +10,7 @@
        sensibles. backup_rules.xml / data_extraction_rules.xml excluyen
        gastos.db (movimientos) y ajustes.xml (PIN/backoff): nunca salen
        en respaldo en la nube ni transferencia entre equipos. -->
-  <application android:label="Gastos Diarios" android:icon="@mipmap/ic_launcher" android:theme="@style/Tema"
+  <application android:label="Gastos Diarios" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/Tema"
       android:allowBackup="true"
       android:fullBackupContent="@xml/backup_rules"
       android:dataExtractionRules="@xml/data_extraction_rules">

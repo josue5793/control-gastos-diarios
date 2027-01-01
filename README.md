@@ -38,3 +38,8 @@ Tests: `tests/TestCalculos.java` (los ejecuta `compilar.sh`).
 - 🛡️ **Respaldo**: `allowBackup` explícito con reglas que excluyen `gastos.db` y `ajustes.xml` (PIN) del respaldo en la nube y de la transferencia entre equipos.
 - 🏷️ **Versión única**: `version.properties` manda; `compilar.sh` sincroniza manifiesto, constantes y nombre del APK, corre los tests y verifica firma + SHA-256.
 - Misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.2 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones.
+
+## v1.4 (1 ene 2027) — Icono de Josué
+- 🪙 **Nuevo icono**: cuadrado azul con moneda dorada `$` (imagen de Josué), en todas las densidades (legacy 48–192 px) y **adaptativo** API 26+ (fondo azul `#214E78` + moneda centrada en zona segura, también `roundIcon`).
+- Fuente reproducible en el repo: `app/icono-fuente.png.b64` (PNG 512×512 en base64); `herramientas/generar_icono.py` regenera los PNG al compilar (`compilar.sh`), sin binarios sueltos ni datos.
+- Misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.3 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones.
