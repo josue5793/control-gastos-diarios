@@ -1,8 +1,8 @@
-# Informe técnico — Control Gastos Diarios (v1.0–v1.9)
+# Informe técnico — Control Gastos Diarios (v1.0–v2.0)
 
-**Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 1.9 (versionCode 10) · **Paquete:** `com.josue.gastos`
+**Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 2.0 (versionCode 11) · **Paquete:** `com.josue.gastos`
 **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código)
-**Releases:** https://github.com/josue5793/control-gastos-diarios/releases · **Latest v1.9:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.9
+**Releases:** https://github.com/josue5793/control-gastos-diarios/releases · **Latest v2.0:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.0
 
 Informe elaborado leyendo el código fuente real, verificando los APK y
 re-ejecutando los tests. Sustituye como documento vigente al
@@ -23,15 +23,15 @@ consulta GitHub Releases. Propósito, filosofía y prioridades en
 
 | Dato | Valor |
 |---|---|
-| APK v1.9 | `gastos-diarios-1.9.apk`, 419,403 bytes |
-| SHA-256 del APK v1.9 | `ad361c4a5ddcbf8bd989de781764396a936d6d0bef966159a12e37afdf371b4e` |
-| Certificado de firma (SHA-256) | `32a21b695368d6498d36c571f9e1b3629cccee6edb468bc951abfba1b70bbb92` (idéntico en v1.0–v1.9) |
+| APK v2.0 | `gastos-diarios-2.0.apk`, 423,499 bytes |
+| SHA-256 del APK v2.0 | `6904fc93932a1bb94d518ff7c0d45a740ed45715dfecf595e922346a95399d43` |
+| Certificado de firma (SHA-256) | `32a21b695368d6498d36c571f9e1b3629cccee6edb468bc951abfba1b70bbb92` (idéntico en v1.0–v2.0) |
 | Titular del certificado | CN=Josue Hernandez, O=Personal, C=MX (autofirmado) |
 | Android mínimo / objetivo / compilación | API 26 (Android 8.0) / API 34 / API 34 |
 | Lenguaje | Java 17, sin Kotlin, sin AndroidX, sin Gradle, sin dependencias |
-| Código propio | 1,143 líneas Java (5 clases) + 99 de tests + script de build e icono |
+| Código propio | 1,351 líneas Java (6 clases) + 114 de tests + script de build e icono |
 | Permisos | 3: `INTERNET`, `REQUEST_INSTALL_PACKAGES`, `USE_BIOMETRIC` |
-| Tests | 131/131 (los ejecuta `compilar.sh`) |
+| Tests | 145/145 (los ejecuta `compilar.sh`) |
 | Animaciones | Ninguna (por decisión de Josué desde v1.2) |
 
 ### Historial completo
@@ -48,15 +48,16 @@ consulta GitHub Releases. Propósito, filosofía y prioridades en
 | v1.7 | 8 | 415,307 | `b4388a002190657124fb06df93f674feb9d570c2698a6036ab56e9d0f4456073` | Personalización, tarjetas desplegables de Configuración, ojo de saldo persistente |
 | v1.8 | 9 | 415,307 | `2efa75969967d14e14a51347b6a2f615658eb30a8c77763725cb13b6237dde7f` | Categorías propias de ingresos separadas de egresos, migración de datos, análisis de ingresos por categoría |
 | v1.9 | 10 | 419,403 | `ad361c4a5ddcbf8bd989de781764396a936d6d0bef966159a12e37afdf371b4e` | Nueva carátula profesional con colores vivos, 6 temas/paletas persistentes con contraste AA |
+| v2.0 | 11 | 423,499 | `6904fc93932a1bb94d518ff7c0d45a740ed45715dfecf595e922346a95399d43` | Visualización EER de SQLite en la app, solo lectura, sin montos/notas |
 
-Las nueve comparten certificado de firma (verificado por digest en cada
+Las diez comparten certificado de firma (verificado por digest en cada
 APK): cada versión instala encima de la anterior conservando datos.
 
-Releases publicadas: v1.0–v1.9 (Latest en su momento, un APK por release).
-La v1.9 es la **Release Latest**
-(https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.9),
-con asset único `gastos-diarios-1.9.apk`. Solo queda pendiente la prueba
-en el teléfono de Josué de la nueva carátula y los temas.
+Releases publicadas: v1.0–v2.0 (Latest en su momento, un APK por release).
+La v2.0 es la **Release Latest**
+(https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.0),
+con asset único `gastos-diarios-2.0.apk`. Solo queda pendiente la prueba
+en el teléfono de Josué del diagrama EER (y de paso carátula/temas v1.9).
 
 ---
 
@@ -75,11 +76,13 @@ app/
   res/mipmap-anydpi-v26/      icono adaptativo + roundIcon (v1.4)
   res/xml/                    backup_rules / data_extraction_rules (v1.3)
   src/com/josue/gastos/
-    MainActivity.java (781 líneas)  TODA la UI y la lógica de pantallas
+    MainActivity.java (998 líneas)  TODA la UI y la lógica de pantallas
     Calculos.java     (163 líneas)  dinero, montos, categorías por tipo/migración, CSV, fecha
     Seguridad.java    ( 48 líneas)  PIN: sal, hash, backoff de intentos
     VersionUtil.java  ( 23 líneas)  comparación de versiones del actualizador
-tests/TestCalculos.java (83 líneas) tests de lógica pura, sin framework
+    Temas.java        ( 52 líneas)  paletas y contraste AA (v1.9)
+    EsquemaBd.java    ( 67 líneas)  modelo EER SQLite solo lectura (v2.0)
+tests/TestCalculos.java (114 líneas) tests de lógica pura, sin framework
 herramientas/generar_icono.py       regenera los PNG del icono al compilar
 privado/                             llave de firma (fuera del repo, en .gitignore)
 ```
@@ -435,28 +438,46 @@ Corrección en `MainActivity.formulario()` / `pintarChips()`:
   paleta y reconstruye la interfaz al instante, sin animación.
 - Sin cambios de datos ni firma: instala encima de v1.8.
 
+## 8.6 v2.0 — Visualización EER de SQLite
+
+- **Acceso**: Configuración → Datos → «Ver diagrama EER de la BD».
+- **Modelo puro** (`EsquemaBd.java`): entidades TIPO, CATEGORIA y
+  MOVIMIENTO; relaciones 1:N tipo→categoría, tipo→movimiento y
+  categoría→movimiento; campos físicos y descripción accesible.
+- **Dibujo** (`MainActivity.EerView`, Canvas sin animaciones): cajas de
+  entidades con campos, líneas punteadas 1:N y caja de
+  `sqlite_sequence` como tabla interna de AUTOINCREMENT.
+- **Solo lectura**: `sqlite_master` para tablas, `PRAGMA
+  table_info(movimientos)` para verificar campos y `COUNT(*)` para el
+  total. No lee ni muestra montos, notas ni fechas de filas.
+- **Honestidad del modelo**: `movimientos` es la única tabla física de
+  negocio; tipo/categoría son catálogos conceptuales en código,
+  desnormalizados en `tipo INTEGER`/`categoria TEXT`, sin FK físicas.
+  Preferencias (tema/PIN/saldo) viven en SharedPreferences, fuera de BD.
+- Sin cambios de esquema ni firma: instala encima de v1.9.
+
 ## 9. Tests y verificación
 
-- `tests/TestCalculos.java`: **131/131** en v1.9 (78/78 en v1.8; +53 de
-  paletas: clave por defecto/desconocida y contraste AA de las 6 paletas
-  en 8 combinaciones), ejecutados
+- `tests/TestCalculos.java`: **145/145** en v2.0 (131/131 en v1.9; +14
+  del modelo EER: tabla/campos/PK, coincidencia PRAGMA, entidades,
+  cardinalidades y descripción sin datos), ejecutados
   por `compilar.sh`. Cubren balance, formato con miles (positivo/negativo),
   parseo (`1,500`, `150,50`, `150.50`, `$1,234.50`, `-$1,234.50`) y rechazos
   ambiguos, escape CSV, comparación de versiones, PIN (validez, hash) y
   backoff (`Seguridad.esperaPinSegundos()`).
-- Verificado sobre los APK v1.8 y v1.9 (y en su momento v1.0–v1.7): paquete, versionCode/Name (desde
+- Verificado sobre los APK v1.9 y v2.0 (y en su momento v1.0–v1.8): paquete, versionCode/Name (desde
   v1.1), firma válida y certificado idéntico; SHA-256 de la tabla §1.
 - **No hay** tests de interfaz, base de datos, biometría ni actualizador:
   esas rutas solo se validan en el teléfono real.
-- **Pendiente de prueba en campo (Josué)**: v1.9 encima de v1.8 (o vía
-  actualizador), nueva carátula, cambio entre los 6 temas, persistencia
-  al cerrar/reabrir y legibilidad de textos en cada tema.
+- **Pendiente de prueba en campo (Josué)**: v2.0 encima de v1.9 (o vía
+  actualizador), abrir el EER desde Configuración → Datos y confirmar
+  legibilidad/entidades/relaciones/campos sin montos ni notas.
   Hasta esa prueba
   «construida y publicada» no es «verificada en su teléfono».
 
 ---
 
-## 10. Limitaciones conocidas (código v1.9)
+## 10. Limitaciones conocidas (código v2.0)
 
 ### Funcionales
 1. **Borrar sin confirmación ni deshacer**: un toque en «Borrar» elimina al instante.
@@ -469,7 +490,7 @@ Corrección en `MainActivity.formulario()` / `pintarChips()`:
    migra a Otro/Otro ingreso al abrir, conservando la original en la nota.
 
 ### Técnicas
-6. `MainActivity` monolítica (857 líneas): UI + BD + seguridad + actualizador.
+6. `MainActivity` monolítica (998 líneas): UI + BD + seguridad + actualizador.
 7. Sin migraciones de BD versionadas ni índices (irrelevante al volumen actual).
 8. Rotación recrea la actividad: con bloqueo activo exige re-autenticar y el
    formulario abierto se pierde.

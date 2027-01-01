@@ -94,6 +94,21 @@ public class TestCalculos{
       ok(Temas.contraste(pal.acento,pal.superficie)>=4.5);
     }
     ok(Temas.contraste(0xFF000000,0xFFFFFFFF)>20.9);
+    // Diagrama EER / esquema SQLite (v2.0): modelo honesto y seguro
+    eq("gastos.db",EsquemaBd.BASE_DATOS);
+    eq("movimientos",EsquemaBd.TABLA_FISICA);
+    eq(6,EsquemaBd.CAMPOS_MOVIMIENTOS.length);
+    eq("id",EsquemaBd.CAMPOS_MOVIMIENTOS[0]);
+    eq("fecha",EsquemaBd.CAMPOS_MOVIMIENTOS[5]);
+    ok(EsquemaBd.esPk("id")&&!EsquemaBd.esPk("monto"));
+    ok(EsquemaBd.camposCoinciden(new String[]{"id","tipo","monto","categoria","nota","fecha"}));
+    ok(!EsquemaBd.camposCoinciden(new String[]{"id","tipo","monto"}));
+    ok(!EsquemaBd.camposCoinciden(null));
+    eq(3,EsquemaBd.ENTIDADES.length);
+    eq(3,EsquemaBd.RELACIONES.length);
+    ok(EsquemaBd.RELACIONES[0].contains("1")&&EsquemaBd.RELACIONES[0].contains("N"));
+    ok(EsquemaBd.descripcionAccesible().contains("no tablas"));
+    ok(!EsquemaBd.descripcionAccesible().contains("Capital inicial"));
     System.out.println("TESTS_OK "+n+"/"+n);
   }
 }

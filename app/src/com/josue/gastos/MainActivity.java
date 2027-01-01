@@ -29,9 +29,9 @@ public class MainActivity extends Activity {
   static final String URL_RELEASES="https://api.github.com/repos/josue5793/control-gastos-diarios/releases/latest";
   // Categorías separadas por tipo (v1.8): ver Calculos.CATEGORIAS_*.
   static final String NOVEDADES=
-    "• Nueva carátula profesional y elegante, con colores vivos y balance protagonista.\n"+
-    "• En Configuración → Personalización puedes cambiar los colores de la app: 6 temas (Azul dorado, Esmeralda, Coral vivo, Violeta, Turquesa y Rojo vino).\n"+
-    "• El tema elegido se aplica al instante, se recuerda al cerrar y mantiene contraste legible (AA). Sin animaciones.";
+    "• Nueva visualización de la base de datos SQLite dentro de la app: Configuración → Datos → Ver diagrama EER de la BD.\n"+
+    "• Muestra entidades, relaciones 1:N y campos de gastos.db en modo solo lectura, sin mostrar montos ni notas.\n"+
+    "• Aclara qué es tabla física (movimientos) y qué es catálogo conceptual en código (tipo y categoría).";
   static final int VERDE=0xFF047857, ROJO=0xFFB91C1C;
   // Colores del tema elegido (v1.9): se cargan de Temas según ajustes.
   Temas.Paleta paleta; int AZUL,TEXTO,GRIS,ACENTO,FONDO,SUPERFICIE,BORDE;
@@ -233,7 +233,8 @@ public class MainActivity extends Activity {
 
   void mostrar(){ pintarNav(); contenido.removeAllViews();
     if(pantalla.equals("inicio")) inicio(); else if(pantalla.equals("historial")) historial();
-    else if(pantalla.equals("ajustes")) ajustes(); else analisis();
+    else if(pantalla.equals("ajustes")) ajustes(); else if(pantalla.equals("base_datos")) baseDatos();
+    else analisis();
   }
   void bloqueBalance(String etiqueta,List<Object[]> ms){
     long[] t=totales(ms); LinearLayout c=tarjeta();
@@ -471,6 +472,142 @@ public class MainActivity extends Activity {
     omitirBloqueo=true; startActivity(Intent.createChooser(i,"Exportar CSV"));
   }
 
+  // ---------- Visualización EER de SQLite (v2.0, solo lectura) ----------
+  /** Lee únicamente metadatos: tablas y PRAGMA table_info. Nunca filas. */
+  String[] camposFisicosMovimientos(){
+    List<String> campos=new ArrayList<>();
+    Cursor c=null;
+    try{
+      c=db.rawQuery("PRAGMA table_info(movimientos)",null);
+      int idxNombre=c.getColumnIndex("name");
+      while(c.moveToNext()) campos.add(idxNombre>=0?c.getString(idxNombre):"");
+    }catch(Exception e){ registrarError("leer esquema EER",e); }
+    finally{ if(c!=null) c.close(); }
+    return campos.toArray(new String[0]);
+  }
+  List<String> tablasFisicas(){
+    List<String> tablas=new ArrayList<>();
+    Cursor c=null;
+    try{
+      c=db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",null);
+      while(c.moveToNext()) tablas.add(c.getString(0));
+    }catch(Exception e){ registrarError("listar tablas EER",e); }
+    finally{ if(c!=null) c.close(); }
+    return tablas;
+  }
+  long totalMovimientosSeguro(){
+    Cursor c=null;
+    try{
+      c=db.rawQuery("SELECT COUNT(*) FROM movimientos",null);
+      return c.moveToFirst()?c.getLong(0):0;
+    }catch(Exception e){ registrarError("contar movimientos EER",e); return 0; }
+    finally{ if(c!=null) c.close(); }
+  }
+  class EerView extends View{
+    EerView(){ super(MainActivity.this); setContentDescription(EsquemaBd.descripcionAccesible()); }
+    protected void onMeasure(int anchoSpec,int altoSpec){
+      int ancho=MeasureSpec.getSize(anchoSpec);
+      setMeasuredDimension(ancho,dp(650));
+    }
+    void caja(Canvas cv,RectF r,String titulo,String[] lineas,int color){
+      Paint fondo=new Paint(Paint.ANTI_ALIAS_FLAG); fondo.setColor(SUPERFICIE);
+      Paint borde=new Paint(Paint.ANTI_ALIAS_FLAG); borde.setStyle(Paint.Style.STROKE);
+      borde.setStrokeWidth(dp(2)); borde.setColor(color);
+      cv.drawRoundRect(r,dp(18),dp(18),fondo);
+      cv.drawRoundRect(r,dp(18),dp(18),borde);
+      Paint cab=new Paint(Paint.ANTI_ALIAS_FLAG); cab.setColor(color);
+      RectF cabR=new RectF(r.left,r.top,r.right,r.top+dp(44));
+      cv.drawRoundRect(cabR,dp(18),dp(18),cab);
+      cv.drawRect(r.left,r.top+dp(26),r.right,r.top+dp(44),cab);
+      Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG); tp.setColor(Color.WHITE);
+      tp.setTextSize(dp(16)); tp.setTypeface(Typeface.DEFAULT_BOLD); tp.setTextAlign(Paint.Align.CENTER);
+      cv.drawText(titulo,r.centerX(),r.top+dp(29),tp);
+      Paint lp=new Paint(Paint.ANTI_ALIAS_FLAG); lp.setColor(TEXTO); lp.setTextSize(dp(13));
+      float y=r.top+dp(70);
+      for(String linea:lineas){ cv.drawText(linea,r.left+dp(14),y,lp); y+=dp(22); }
+    }
+    void relacion(Canvas cv,float x1,float y1,float x2,float y2,String etiqueta){
+      Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); p.setColor(AZUL); p.setStrokeWidth(dp(2));
+      p.setPathEffect(new DashPathEffect(new float[]{dp(7),dp(6)},0));
+      cv.drawLine(x1,y1,x2,y2,p);
+      Paint t=new Paint(Paint.ANTI_ALIAS_FLAG); t.setColor(AZUL); t.setTextSize(dp(14));
+      t.setTypeface(Typeface.DEFAULT_BOLD); t.setTextAlign(Paint.Align.CENTER);
+      float mx=(x1+x2)/2,my=(y1+y2)/2;
+      Paint chip=new Paint(Paint.ANTI_ALIAS_FLAG); chip.setColor(FONDO);
+      RectF r=new RectF(mx-dp(34),my-dp(16),mx+dp(34),my+dp(8));
+      cv.drawRoundRect(r,dp(10),dp(10),chip);
+      cv.drawText(etiqueta,mx,my,t);
+    }
+    protected void onDraw(Canvas cv){
+      super.onDraw(cv);
+      float w=getWidth(), margen=dp(4), mitad=w/2;
+      RectF tipo=new RectF(margen,dp(8),mitad-dp(10),dp(132));
+      RectF categoria=new RectF(mitad+dp(10),dp(8),w-margen,dp(132));
+      RectF movimiento=new RectF(margen,dp(230),w-margen,dp(492));
+      RectF interna=new RectF(margen,dp(540),w-margen,dp(642));
+      relacion(cv,tipo.right,dp(70),categoria.left,dp(70),"1 : N");
+      relacion(cv,tipo.centerX(),tipo.bottom,mitad-dp(70),movimiento.top,"1 : N");
+      relacion(cv,categoria.centerX(),categoria.bottom,mitad+dp(70),movimiento.top,"1 : N");
+      caja(cv,tipo,"TIPO · concepto",new String[]{"0 = egreso","1 = ingreso","catálogo en código"},AZUL);
+      caja(cv,categoria,"CATEGORIA · concepto",new String[]{"egreso: 7 categorías","ingreso: 9 categorías","catálogo en código"},ACENTO);
+      caja(cv,movimiento,"MOVIMIENTO · tabla movimientos",new String[]{
+        "🔑 id · INTEGER · PK AUTOINCREMENT",
+        "tipo · INTEGER · 0 egreso / 1 ingreso",
+        "monto · INTEGER · centavos enteros",
+        "categoria · TEXT · nombre elegido",
+        "nota · TEXT · opcional",
+        "fecha · TEXT · ISO AAAA-MM-DD",
+        "Sin llaves foráneas físicas (FK)"
+      },VERDE);
+      caja(cv,interna,"sqlite_sequence · interna",new String[]{
+        "La crea SQLite por AUTOINCREMENT","No es una entidad de negocio"
+      },GRIS);
+    }
+  }
+  void baseDatos(){
+    Button volver=boton("← Volver a Configuración",AZUL);
+    volver.setOnClickListener(v->{ pantalla="ajustes"; mostrar(); });
+    contenido.addView(volver);
+    contenido.addView(texto("🗄️ Base de datos SQLite",22,TEXTO,true));
+    contenido.addView(texto("Diagrama EER de gastos.db · solo lectura",15,GRIS,false));
+    LinearLayout resumen=tarjeta();
+    String[] campos=camposFisicosMovimientos();
+    boolean coincide=EsquemaBd.camposCoinciden(campos);
+    resumen.addView(texto("Archivo: gastos.db (almacenamiento privado de la app)",15,TEXTO,true));
+    resumen.addView(texto("Tablas físicas detectadas: "+String.join(", ",tablasFisicas()),14,GRIS,false));
+    resumen.addView(texto("Registros en movimientos: "+totalMovimientosSeguro(),14,GRIS,false));
+    resumen.addView(texto(coincide
+      ?"✅ Esquema verificado con PRAGMA table_info(movimientos)."
+      :"⚠️ El esquema leído no coincide con el modelo esperado.",14,coincide?VERDE:ROJO,true));
+    resumen.addView(texto("Esta pantalla no muestra montos, notas ni fechas de tus movimientos.",13,GRIS,false));
+    contenido.addView(resumen);
+
+    LinearLayout diagrama=tarjeta();
+    diagrama.addView(texto("Diagrama EER (entidad–relación)",18,TEXTO,true));
+    diagrama.addView(texto("Líneas punteadas = relaciones conceptuales. No son FK físicas en SQLite.",13,GRIS,false));
+    EerView eer=new EerView();
+    diagrama.addView(eer,new LinearLayout.LayoutParams(-1,dp(650)));
+    contenido.addView(diagrama);
+
+    LinearLayout relaciones=tarjeta();
+    relaciones.addView(texto("Relaciones y cardinalidades",18,TEXTO,true));
+    for(int i=0;i<EsquemaBd.RELACIONES.length;i++){
+      relaciones.addView(texto("• "+EsquemaBd.RELACIONES[i],15,TEXTO,true));
+      relaciones.addView(texto("  "+EsquemaBd.RELACIONES_DETALLE[i],13,GRIS,false));
+    }
+    contenido.addView(relaciones);
+
+    LinearLayout camposCard=tarjeta();
+    camposCard.addView(texto("Campos físicos de movimientos",18,TEXTO,true));
+    for(int i=0;i<EsquemaBd.CAMPOS_MOVIMIENTOS.length;i++){
+      String campo=EsquemaBd.CAMPOS_MOVIMIENTOS[i];
+      camposCard.addView(texto((EsquemaBd.esPk(campo)?"🔑 ":"• ")+campo+" · "+
+        EsquemaBd.TIPOS_MOVIMIENTOS[i]+" · "+EsquemaBd.DETALLE_MOVIMIENTOS[i],14,TEXTO,false));
+    }
+    camposCard.addView(texto("Preferencias como tema, PIN y saldo visible viven en SharedPreferences ajustes, fuera de SQLite.",13,GRIS,false));
+    contenido.addView(camposCard);
+  }
+
   // ---------- Ajustes ----------
   Switch interruptor(String etiqueta,boolean valor,java.util.function.Consumer<Boolean> alCambiar){
     LinearLayout h=new LinearLayout(this); h.setGravity(Gravity.CENTER_VERTICAL);
@@ -612,6 +749,10 @@ public class MainActivity extends Activity {
 
     LinearLayout datos=tarjetaDesplegable("datos","🗂️ Datos",false);
     datos.addView(texto("Movimientos guardados: "+leer("",null).size()+" · Datos locales en este teléfono, sin cuenta ni servidor.",14,GRIS,false));
+    Button btnEer=boton("Ver diagrama EER de la BD",ACENTO);
+    btnEer.setContentDescription("Ver diagrama EER de la base de datos SQLite, solo lectura");
+    btnEer.setOnClickListener(v->{ pantalla="base_datos"; mostrar(); }); datos.addView(btnEer);
+    datos.addView(texto("Solo lectura: muestra estructura y relaciones, sin montos ni notas.",13,GRIS,false));
     Button btnCsv=boton("Exportar CSV",AZUL); btnCsv.setOnClickListener(v->exportar()); datos.addView(btnCsv);
     contenido.addView(texto("Gastos Diarios v"+VERSION,13,GRIS,false));
   }

@@ -9,12 +9,12 @@ que consulta GitHub Releases.
 - **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código; nunca datos)
 - **Descargas:** https://github.com/josue5793/control-gastos-diarios/releases
 - **Paquete:** `com.josue.gastos` · Android 8.0+ (API 26) · Java 17, sin Gradle, sin Kotlin, sin AndroidX
-- **Versión actual:** v1.9 (versionCode 10), ver `version.properties` · **Release Latest:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.9
+- **Versión actual:** v2.0 (versionCode 11), ver `version.properties` · **Release Latest:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.0
 
 ## Documentación
 
 - [PLAN.md](PLAN.md) — propósito, filosofía, flujo de trabajo, decisiones y pendientes.
-- [INFORME-TECNICO.md](INFORME-TECNICO.md) — informe técnico vigente (hasta v1.9): arquitectura, datos, seguridad, actualizador, tests y limitaciones.
+- [INFORME-TECNICO.md](INFORME-TECNICO.md) — informe técnico vigente (hasta v2.0): arquitectura, datos, seguridad, actualizador, tests y limitaciones.
 - [INFORME-TECNICO-v1.2.md](INFORME-TECNICO-v1.2.md) — informe histórico de la v1.2 (foto de ese momento; varias limitaciones ahí ya se corrigieron en v1.3).
 
 ## Historial de versiones
@@ -34,7 +34,8 @@ los datos, sin desinstalar.
 | v1.6 | 7 | 1 ene 2027 | Tarjetas de categorías corregidas: 3 columnas, icono y nombre completos sin recortes | [v1.6](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.6) |
 | v1.7 | 8 | 1 ene 2027 | Personalización en Configuración, tarjetas desplegables por categoría, ojo mostrar/ocultar saldo | [v1.7](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.7) |
 | v1.8 | 9 | 1 ene 2027 | Categorías propias de ingresos separadas de egresos, migración automática de datos, análisis de ingresos por categoría | [v1.8](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.8) |
-| v1.9 | 10 | 1 ene 2027 | Nueva carátula profesional elegante con colores vivos; 6 temas/paletas en Personalización, persistentes y con contraste AA | [v1.9 Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.9) |
+| v1.9 | 10 | 1 ene 2027 | Nueva carátula profesional elegante con colores vivos; 6 temas/paletas en Personalización, persistentes y con contraste AA | [v1.9](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.9) |
+| v2.0 | 11 | 1 ene 2027 | Visualización EER de SQLite dentro de la app, solo lectura y sin exponer montos/notas | [v2.0 Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.0) |
 
 ## MVP 1.0 (1 ene 2027)
 - Inicio: balance de hoy y del mes, ingresos/egresos, movimientos de hoy.
@@ -110,6 +111,13 @@ los datos, sin desinstalar.
 - **Contraste AA verificado por tests**: las 6 paletas cumplen ≥ 4.5:1 en blanco sobre primario/acento y en texto/gris sobre fondo y superficie. Los colores semánticos ingreso verde / egreso rojo se conservan.
 - Sin animaciones, misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.8 conservando datos y preferencias. Sin Gradle, sin Kotlin, sin AndroidX. Tests 131/131.
 
+## v2.0 (1 ene 2027) — Diagrama EER de la base de datos
+- 🗄️ En **Configuración → Datos → Ver diagrama EER de la BD** se muestra la estructura de SQLite (`gastos.db`) dentro de la app.
+- El diagrama presenta **TIPO**, **CATEGORIA** y **MOVIMIENTO**, relaciones **1:N**, campos físicos de `movimientos` (`id`, `tipo`, `monto`, `categoria`, `nota`, `fecha`), PK y tabla interna `sqlite_sequence`.
+- 🔒 **Solo lectura y seguro**: consulta metadatos con `sqlite_master` y `PRAGMA table_info(movimientos)`; muestra conteo total, pero **no montos, notas ni fechas** de movimientos.
+- Aclara la realidad del diseño: la única tabla física de negocio es `movimientos`; tipo y categoría son catálogos conceptuales en código, guardados desnormalizados y **sin llaves foráneas físicas**.
+- Sin animaciones, misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.9 conservando datos y preferencias. Sin Gradle, sin Kotlin, sin AndroidX. Tests 145/145.
+
 ## Privacidad y seguridad (resumen)
 
 - Sin cuenta, sin servidor propio, sin analítica, sin publicidad, sin rastreadores.
@@ -132,12 +140,12 @@ cd ~/workspace/control-gastos
 # Verificación manual opcional:
 export PATH=$HOME/workspace/android-tools/jdk17/bin:$PATH
 BT=~/workspace/android-tools/sdk/build-tools/34.0.0
-$BT/apksigner verify --verbose --print-certs gastos-diarios-1.9.apk
-$BT/aapt2 dump badging gastos-diarios-1.9.apk | head -1
-sha256sum gastos-diarios-1.9.apk
+$BT/apksigner verify --verbose --print-certs gastos-diarios-2.0.apk
+$BT/aapt2 dump badging gastos-diarios-2.0.apk | head -1
+sha256sum gastos-diarios-2.0.apk
 ```
 
-Tests: `tests/TestCalculos.java` (131/131 en v1.9; los ejecuta `compilar.sh`).
+Tests: `tests/TestCalculos.java` (145/145 en v2.0; los ejecuta `compilar.sh`).
 
 ## Publicación (disciplina de release)
 
@@ -149,5 +157,5 @@ Tests: `tests/TestCalculos.java` (131/131 en v1.9; los ejecuta `compilar.sh`).
 
 ## Pendiente
 
-- Prueba en teléfono de v1.9: actualizar encima (o vía actualizador), ver la nueva carátula, cambiar entre los 6 temas en Personalización, cerrar y reabrir para confirmar que el tema se recuerda, y revisar que textos y navegación se leen bien en cada tema.
+- Prueba en teléfono de v2.0: actualizar encima (o vía actualizador), abrir Configuración → Datos → Ver diagrama EER de la BD, confirmar entidades/relaciones/campos legibles y que no aparecen montos ni notas (y de paso carátula/temas v1.9).
 - Mejoras candidatas (sin construir hasta que Josué lo pida): confirmación + deshacer al borrar, búsqueda/filtros en historial, importar/restaurar CSV, cifrado de la BD con AndroidKeyStore. Ver [PLAN.md](PLAN.md).
