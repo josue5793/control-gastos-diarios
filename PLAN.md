@@ -1,6 +1,106 @@
-# Control Gastos Diarios
-App Android simple, tema claro, iconos visuales.
-Inicio balance hoy/mes ingresos egresos. Registrar monto tipo categoría nota fecha. Historial editar/borrar. Análisis semana/mes categorías gráfica. Local, exportar CSV, sin cuenta/servidor inicio.
+# Plan — Control Gastos Diarios
 
-v1.1: actualizador GitHub Releases, configuración, bloqueo huella/PIN. Repo público para actualizador.
-v1.2 visual: tarjeta bancaria clara, botones ingreso/egreso, categorías color, dona/barras, sin animaciones.
+Documento de propósito, decisiones y estado. El detalle técnico vive en
+[INFORME-TECNICO.md](INFORME-TECNICO.md) y el historial por versión en
+[README.md](README.md).
+
+## Propósito y audiencia
+
+Herramienta **personal** de Josué para registrar ingresos y egresos diarios,
+ver el balance (hoy/mes) y analizar gastos por categoría. No es una app
+comercial ni está pensada para alumnos o terceros: se juzga por utilidad
+diaria, no por estándares de tienda.
+
+## Filosofía (lo que se dejó fuera a propósito)
+
+- **Cero cuentas, cero nube, cero servidor**: los datos viven solo en el
+  teléfono (SQLite local). Sin analítica, sin publicidad, sin rastreadores.
+- **Cero complejidad innecesaria**: sin Gradle, sin Kotlin, sin AndroidX,
+  sin dependencias externas; Java 17 y APIs del sistema.
+- **Sin animaciones** (decisión de Josué, v1.2): visual claro y directo.
+- La única red es el actualizador contra GitHub Releases; por eso el repo es
+  **público** (solo código, nunca datos: con repo privado GitHub responde
+  404 sin sesión y la app no puede descargar sola).
+
+## Prioridad de diseño
+
+Cuando hay conflicto, manda en este orden:
+
+1. **Velocidad de captura**: registrar en 3 toques desde Inicio
+   (⬇ Egreso / ⬆ Ingreso → monto → categoría/guardar).
+2. **Simplicidad**: código pequeño y entendible, aunque `MainActivity`
+   concentre pantallas, datos, bloqueo y actualizador.
+3. **Seguridad práctica**: bloqueo huella/PIN con hash con sal, backoff de
+   intentos, re-bloqueo al salir, respaldo sin datos. Todavía **no** cifrado
+   total de la base de datos (ver riesgos).
+
+## Flujo de trabajo
+
+```
+Abrir app → (si bloqueo activo) huella/PIN → Inicio (tarjeta de balance)
+  → ⬇ Egreso / ⬆ Ingreso (tipo preseleccionado) → monto → categoría → Guardar
+  → Historial (tocar fila = editar/borrar) · Análisis (7 días, mes, dona, barras)
+  → Ajustes (seguridad, actualizaciones, datos/CSV, versión)
+  → Salir de la app → se re-bloquea automáticamente
+```
+
+## Estado por versión (1 ene 2027)
+
+| Versión | Estado | Contenido |
+|---|---|---|
+| v1.0 | Publicada (Release Latest en su momento) | MVP: registro, balance hoy/mes, historial editable, análisis, exportar CSV, datos locales |
+| v1.1 | Publicada | Configuración, bloqueo huella/PIN, actualizador automático; repo hecho público para el actualizador |
+| v1.2 | Publicada | Visual: tarjeta bancaria clara, botones ingreso/egreso, categorías con color, dona/barras, sin animaciones |
+| v1.3 | Publicada | Montos sin ambigüedad (`150,50`), separador de miles, selector de fecha + validación ISO, backoff de PIN, respaldo sin datos, versión única (`version.properties`) |
+| v1.4 | Código y APK construidos; Release y prueba en teléfono pendientes de confirmar | Icono de Josué (moneda dorada `$` sobre azul) en todas las densidades + adaptativo |
+
+Todas comparten la **misma llave de firma**: cada versión instala encima de
+la anterior conservando `gastos.db`. Nunca publicar una actualización firmada
+con una llave distinta ni pedir desinstalar para actualizar.
+
+## Decisiones tomadas
+
+- **Dinero en centavos enteros** (`long`), nunca flotante, para que los
+  balances no acumulen error de redondeo.
+- **Fecha ISO `AAAA-MM-DD`** con selector (DatePicker) y validación antes de
+  guardar (v1.3): nada de texto libre que haga desaparecer movimientos.
+- **Montos ambiguos se rechazan con aviso**, nunca se adivinan (v1.3).
+- **Categorías fijas** (9, con icono y color): Comida, Transporte, Casa,
+  Salud, Escuela, Trabajo, Ventas, Sueldo, Otro. No editables por ahora.
+- **CSV solo de salida** (texto compartido); sin importar/restaurar todavía.
+- **Versión única** en `version.properties`; `compilar.sh` sincroniza
+  manifiesto, constantes y nombre del APK, corre tests y verifica firma.
+- **Repo público = solo código**: sin `privado/`, sin keystores, sin APKs,
+  sin datos ni capturas con movimientos.
+
+## Riesgos asumidos e innegociables
+
+- **Aceptable**: perder el historial si se pierde el teléfono sin un CSV
+  exportado reciente (es local por diseño; el respaldo en la nube excluye
+  `gastos.db` a propósito, v1.3).
+- **Aceptable por ahora**: base de datos sin cifrar; el bloqueo huella/PIN
+  protege la interfaz, no una extracción de archivos.
+- **Innegociable**: perder la **llave de firma** (`privado/`, fuera del repo):
+  sin ella no hay actualizaciones encima, nunca. Requiere respaldo seguro y
+  probado fuera de este equipo.
+- **Innegociable**: exponer movimientos en el repo público o en una release.
+
+## Ciclo de vida
+
+Producto personal estable con mejoras puntuales; también laboratorio de
+Android nativo ligero. Deuda técnica interna aceptable mientras se mantengan
+tres cosas: **registro rápido, actualización encima y no perder datos al
+actualizar**. Cada fase se cierra documentada (README/PLAN/informe en la
+misma versión que el código) y con Release Latest de un solo APK.
+
+## Pendientes y candidatas (sin construir hasta que Josué lo pida)
+
+1. Prueba en teléfono de v1.4 (icono, huella, datos intactos) y confirmación
+   de su Release como Latest.
+2. Confirmación al borrar + «Deshacer» temporal.
+3. Búsqueda/filtros de historial por mes/categoría y carga por páginas.
+4. Importar/restaurar CSV y respaldo a archivo real.
+5. Cifrado de la BD con llave en AndroidKeyStore desbloqueada por biometría
+   (cambio mayor: planear con calma).
+6. Dividir `MainActivity` si la app crece; tests instrumentados mínimos.
+7. Respaldo probado de la llave de firma fuera de este equipo.

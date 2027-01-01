@@ -1,0 +1,409 @@
+# Informe técnico — Control Gastos Diarios (v1.0–v1.4)
+
+**Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 1.4 (versionCode 5) · **Paquete:** `com.josue.gastos`
+**Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código)
+**Releases:** https://github.com/josue5793/control-gastos-diarios/releases
+
+Informe elaborado leyendo el código fuente real, verificando los APK y
+re-ejecutando los tests. Sustituye como documento vigente al
+[INFORME-TECNICO-v1.2.md](INFORME-TECNICO-v1.2.md), que queda como foto
+histórica de la v1.2. Lo no probado en el teléfono de Josué se marca como
+pendiente de prueba en campo.
+
+---
+
+## 1. Resumen ejecutivo
+
+App Android nativa, mínima y local, para registrar ingresos y egresos
+diarios, ver balance (hoy/mes), historial editable, análisis por categoría
+y exportar CSV. Sin cuenta, sin servidor propio, sin analítica: los datos
+viven solo en el teléfono. La única salida a red es el actualizador, que
+consulta GitHub Releases. Propósito, filosofía y prioridades en
+[PLAN.md](PLAN.md).
+
+| Dato | Valor |
+|---|---|
+| APK v1.4 | `gastos-diarios-1.4.apk`, 407,115 bytes (el icono en todas las densidades explica el salto desde ~37 KB) |
+| SHA-256 del APK v1.4 | `04e47eb4ea22f171d1c9a971780e0f7c6cceeee2c51dbcf06ddb3e1647db5f88` |
+| Certificado de firma (SHA-256) | `32a21b695368d6498d36c571f9e1b3629cccee6edb468bc951abfba1b70bbb92` (idéntico en v1.0–v1.4) |
+| Titular del certificado | CN=Josue Hernandez, O=Personal, C=MX (autofirmado) |
+| Android mínimo / objetivo / compilación | API 26 (Android 8.0) / API 34 / API 34 |
+| Lenguaje | Java 17, sin Kotlin, sin AndroidX, sin Gradle, sin dependencias |
+| Código propio | 683 líneas Java (4 clases) + 45 de tests + script de build e icono |
+| Permisos | 3: `INTERNET`, `REQUEST_INSTALL_PACKAGES`, `USE_BIOMETRIC` |
+| Tests | 33/33 (los ejecuta `compilar.sh`) |
+| Animaciones | Ninguna (por decisión de Josué desde v1.2) |
+
+### Historial completo
+
+| Versión | versionCode | APK (bytes) | SHA-256 del APK | Contenido |
+|---|---|---|---|---|
+| v1.0 | — (MVP) | 20,986 | `cb42799847f5f62ae92e73d24d04a5596442bd0494fab1b9220905d456156184` | Registro, balance hoy/mes, historial, análisis, CSV |
+| v1.1 | 2 | 33,274 | `9ac8f3920003e16cbb96030cca2acb7a9f1ad396edd990e4dffaab9ab284e651` | Configuración, bloqueo huella/PIN, actualizador automático |
+| v1.2 | 3 | 33,274 | `f3a0b1d7dd8fea9ab849ccf7b83be1612760bd21091ea0872efd6cf53fcb4617` | Visual: tarjeta bancaria, botones ingreso/egreso, colores, dona |
+| v1.3 | 4 | 37,519 | `79a06c9514ce015c32df460914553f0484b05b6f0bc39f4c9d8c2a09f95e32ad` | Montos, fecha, backoff PIN, respaldo sin datos, versión única |
+| v1.4 | 5 | 407,115 | `04e47eb4ea22f171d1c9a971780e0f7c6cceeee2c51dbcf06ddb3e1647db5f88` | Icono de Josué, todas las densidades + adaptativo |
+
+Las cinco comparten certificado de firma (verificado por digest en cada
+APK): cada versión instala encima de la anterior conservando datos.
+
+Commits en `main`: `cebc92d` (MVP 1.0), `421d8a1` (icono generado si falta),
+`87c6ed1` (v1.1), `38c2415` (v1.2), `52572e1` (v1.3), `5787066` (v1.4).
+Releases publicadas y verificadas: v1.0, v1.1, v1.2 y v1.3 (Latest en su
+momento, un APK por release). La Release v1.4 y la prueba en teléfono de
+Josué quedan pendientes de confirmar al cierre de esta documentación.
+
+---
+
+## 2. Arquitectura
+
+### 2.1 Estructura del código
+
+```
+version.properties            ÚNICA fuente de versión (VERSION / VERSION_CODE)
+compilar.sh                   tests + build + firma + verificación, sin Gradle
+app/
+  AndroidManifest.xml         plantilla (@VERSION@/@VERSION_CODE@ los pone compilar.sh)
+  icono-fuente.png.b64        fuente del icono (PNG 512×512 en base64, v1.4)
+  res/values/                 tema claro, colores (fondo del icono adaptativo)
+  res/mipmap-*/               icono legacy y foreground por densidad (generados)
+  res/mipmap-anydpi-v26/      icono adaptativo + roundIcon (v1.4)
+  res/xml/                    backup_rules / data_extraction_rules (v1.3)
+  src/com/josue/gastos/
+    MainActivity.java (519 líneas)  TODA la UI y la lógica de pantallas
+    Calculos.java     ( 93 líneas)  dinero, parseo de montos, CSV, fecha ISO
+    Seguridad.java    ( 48 líneas)  PIN: sal, hash, backoff de intentos
+    VersionUtil.java  ( 23 líneas)  comparación de versiones del actualizador
+tests/TestCalculos.java (45 líneas) tests de lógica pura, sin framework
+herramientas/generar_icono.py       regenera los PNG del icono al compilar
+privado/                             llave de firma (fuera del repo, en .gitignore)
+```
+
+### 2.2 Decisiones de arquitectura
+
+- **Una sola Activity** (`MainActivity`, exportada como launcher). Sin
+  fragments ni librería de navegación: un `ScrollView` central cuyo contenido
+  se reconstruye en cada cambio de pestaña (`mostrar()` → `inicio()` /
+  `historial()` / `analisis()` / `ajustes()`), con barra inferior construida
+  a mano (Inicio, Historial, ＋ Registrar, Análisis, Ajustes).
+- **UI 100% programática**: sin layouts XML; helpers propios (`texto()`,
+  `boton()`, `tarjeta()`, `dp()`). Ventaja: cero dependencias y APK pequeño.
+  Costo: `MainActivity` concentra UI, base de datos, bloqueo y actualizador;
+  es el primer candidato a dividir si la app crece.
+- **Sin dependencias externas**: solo APIs del sistema Android y `org.json`.
+  Nada que actualizar por vulnerabilidades de terceros.
+- **Hilos**: red y descarga en `new Thread(...)` con retorno a UI vía
+  `runOnUiThread`. Sin servicios en segundo plano: el actualizador solo
+  trabaja con la app abierta.
+- **Estado en memoria**: banderas `desbloqueado`, `autenticando`,
+  `omitirBloqueo`, `interfazCreada`. Al rotar, la actividad se recrea y, con
+  bloqueo activo, vuelve a pedir huella/PIN (seguro, aunque molesto).
+
+### 2.3 Flujo de trabajo (UX)
+
+```
+Abrir app → (si bloqueo activo) huella/PIN → Inicio (tarjeta de balance)
+  → ⬇ Egreso / ⬆ Ingreso (tipo preseleccionado) → monto → categoría → Guardar
+  → Historial (tocar fila = editar/borrar) · Análisis (7 días, mes, dona, barras)
+  → Ajustes (seguridad, actualizaciones, datos/CSV, versión)
+  → Salir de la app → se re-bloquea automáticamente
+```
+
+Registro rápido en 3 toques desde Inicio. El formulario es un diálogo con
+tipo, monto, chips de categoría con color e icono, nota y fecha con
+selector (DatePicker desde v1.3).
+
+---
+
+## 3. Datos
+
+### 3.1 Base de datos local (SQLite)
+
+Archivo `gastos.db` en el almacenamiento privado de la app, una sola tabla,
+creada con `CREATE TABLE IF NOT EXISTS` al arrancar:
+
+```sql
+CREATE TABLE movimientos(
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  tipo      INTEGER,   -- 0 = egreso, 1 = ingreso
+  monto     INTEGER,   -- CENTAVOS (15050 = $150.50), nunca flotante
+  categoria TEXT,      -- una de 9 categorías fijas
+  nota      TEXT,
+  fecha     TEXT       -- 'AAAA-MM-DD'
+);
+```
+
+- **Dinero en centavos enteros** (`long`): los balances nunca acumulan error
+  de redondeo. Desde v1.3 el parseo de entrada también es entero, sin
+  `double` (ver §6).
+- **Fecha como texto ISO** `AAAA-MM-DD`: filtrar hoy (`fecha = ?`), mes
+  (`substr(fecha,1,7) = ?`) y últimos 7 días (`fecha >= ?`) con comparaciones
+  de texto y orden cronológico directo.
+- Consultas parametrizadas (`?` + argumentos): sin inyección SQL desde nota
+  o categoría.
+- Totales en memoria sumando la lista leída; suficiente para una persona.
+- Sin migraciones versionadas ni índices: cambiar la tabla en el futuro
+  exige migración manual cuidadosa para no perder datos al actualizar.
+
+### 3.2 Preferencias (SharedPreferences `ajustes`)
+
+| Clave | Uso |
+|---|---|
+| `bloqueo` | bloqueo huella/PIN activado |
+| `pin_sal` / `pin_hash` | sal aleatoria y hash del PIN (nunca el PIN) |
+| `pin_intentos` / `pin_bloqueo_hasta_ms` | backoff de intentos fallidos (v1.3) |
+| `auto_actualizar` | buscar actualización al abrir (def. sí) |
+| `ultimo_chequeo_ms` / `ultimo_chequeo` | última revisión (tope 1/día automática) |
+
+### 3.3 Categorías
+
+Nueve fijas en código, con icono emoji y color propio en historial, chips,
+barras y dona: Comida 🍔, Transporte 🚗, Casa 🏠, Salud 💊, Escuela 🎓,
+Trabajo 💼, Ventas 🛒, Sueldo 💵, Otro 📌. No editables por el usuario.
+
+### 3.4 Exportación CSV
+
+Botón CSV (cabecera y Ajustes): genera `fecha,tipo,categoria,nota,monto`
+con escape de comillas y lo comparte como texto (`ACTION_SEND`, `text/csv`).
+No es un archivo adjunto real y no hay importación/restauración: si se
+pierde el teléfono sin CSV reciente, se pierden los datos (riesgo asumido,
+ver PLAN.md).
+
+### 3.5 Privacidad de datos
+
+- Sin cuenta, sin servidor, sin analítica, sin publicidad, sin rastreadores.
+- El repo público contiene solo código; ningún dato financiero sale del
+  teléfono salvo el CSV que el usuario comparta y la consulta del
+  actualizador a GitHub (sin datos del usuario, `User-Agent` genérico).
+- Desde v1.3, `gastos.db` y `ajustes.xml` están excluidos del respaldo en la
+  nube y de la transferencia entre equipos (`app/res/xml/backup_rules.xml`
+  y `data_extraction_rules.xml`, con `allowBackup` explícito en el manifiesto).
+
+---
+
+## 4. Seguridad
+
+### 4.1 Bloqueo con huella / PIN (v1.1, reforzado en v1.3)
+
+- **PIN propio de 4 a 6 dígitos**, obligatorio antes de activar el bloqueo.
+  Nunca en claro: `SHA-256` con **sal aleatoria de 16 bytes**
+  (`SecureRandom`) y **10,000 iteraciones**; comparación en tiempo constante
+  (`MessageDigest.isEqual`).
+- **Backoff de intentos (v1.3)**: 2 intentos libres y luego espera creciente
+  30 s → 1 → 2 → 5 → 15 min, persistida en `ajustes`; cerrar la app no la
+  reinicia. La huella sigue disponible y un desbloqueo correcto resetea el
+  contador.
+- **Huella / credencial del equipo**: `BiometricPrompt` del sistema. En
+  API 30+ acepta biometría fuerte o el bloqueo del equipo; en API 28–29 solo
+  biometría con botón «Usar PIN»; en API 26–27 solo PIN de la app.
+- **Re-bloqueo al salir**: `onStop()` bloquea y `onResume()` muestra la
+  pantalla de bloqueo antes que cualquier dato, con excepciones controladas
+  (`omitirBloqueo`) para CSV, permiso de instalación y actualización.
+- **`FLAG_SECURE`** con bloqueo activo: sin capturas ni contenido en Recientes.
+
+### 4.2 Firma e instalación encima
+
+- APK firmado con llave propia fuera del repo (`privado/`, excluido por
+  `.gitignore` junto con `build/`, `*.apk` y `*.idsig`). Certificado
+  autofirmado, normal en distribución directa Android.
+- **Regla de oro cumplida en v1.0–v1.4**: mismo certificado (digest
+  verificado en cada APK), actualización encima sin desinstalar ni perder datos.
+- Si la llave se perdiera, no habría actualizaciones encima nunca: su
+  custodia/respaldo fuera de este equipo es el activo más crítico.
+
+### 4.3 Superficie de ataque
+
+- Una sola actividad exportada (launcher). Sin receptores, proveedores,
+  deep links ni WebViews.
+- Red solo hacia `api.github.com` y la URL del asset (HTTPS).
+- Permisos mínimos: Internet (actualizador), instalar paquetes
+  (actualizador), biometría (bloqueo). Sin contactos, ubicación,
+  almacenamiento ni cámara.
+
+### 4.4 Debilidades conocidas
+
+1. **Base de datos sin cifrar** (SQLite en claro en el sandbox). El bloqueo
+   protege la interfaz; quien extraiga los archivos (root, respaldo sin
+   cifrar) puede leer los movimientos. Desde v1.3 el respaldo en la nube ya
+   no incluye la BD ni el PIN, pero eso no es cifrado.
+2. **PIN corto por diseño** (4–6 dígitos), ahora con backoff (v1.3): el
+   tecleo en pantalla ya no es ilimitado, pero un PIN débil sigue siendo débil.
+3. La biometría **no está ligada a una llave criptográfica** (sin
+   `CryptoObject` ni AndroidKeyStore): desbloquea la interfaz, no descifra
+   datos. Es una cerradura de pantalla, no cifrado real.
+
+---
+
+## 5. Actualizador automático (v1.1)
+
+1. Al abrir (tras desbloquear, máx. 1 vez al día) o con «Buscar
+   actualización ahora» en Ajustes, consulta
+   `GET https://api.github.com/repos/josue5793/control-gastos-diarios/releases/latest`
+   (timeouts 10 s / 15 s).
+2. Lee `tag_name`, notas (`body`, hasta 400 caracteres) y el primer asset `.apk`.
+3. Compara la etiqueta con la versión instalada (`VersionUtil`: entiende
+   `v1.10 > 1.9`). Sin novedad, en modo manual avisa «Ya tienes la última».
+4. Descarga a la caché privada con progreso (timeouts 15 s / 30 s).
+5. **Verificación antes de instalar**: APK válido, **mismo paquete**
+   `com.josue.gastos`, **versionCode mayor** y **conjunto de firmas idéntico**
+   al instalado. Si algo no coincide, no instala y explica por qué.
+6. Instala con `PackageInstaller`; Android pide confirmación y, la primera
+   vez, el permiso de instalar desde la app.
+
+**Por qué el repo es público:** con repo privado, la API sin sesión responde
+404 (comprobado en v1.1) y la app no puede descargar sola. Josué decidió
+hacerlo público: se expone solo código, nunca datos.
+
+**Límites:** depende de GitHub y de su límite sin autenticar (60 peticiones/
+hora por IP); toma el **primer** asset `.apk` (una release = un APK, siempre);
+sin checksum aparte (la garantía es la firma); sin reanudación ni segundo
+plano; la barrera real contra retrocesos es el `versionCode` verificado.
+
+---
+
+## 6. Montos y fecha (v1.3)
+
+- **Parseo en centavos `long`, sin `double`**: `150,50` = 15050 centavos
+  (antes se volvía 15050 pesos), `1,500` = 150000, `150.50` = 15050,
+  `$1,234.50` = 123450, `1.500,50` también se acepta.
+- **Ambiguos rechazados con aviso**, nunca adivinados: `150.500`,
+  `1,23,456`, `1.2.3`, `12,3456`, etc.
+- **Formato con separador de miles** en toda la app: `$1,234.50`,
+  `-$1,234.50`.
+- **Fecha con DatePicker** (arranca en hoy o en la fecha existente al editar,
+  campo no editable a mano) y **validación ISO estricta `AAAA-MM-DD`** real
+  antes de guardar, con el motivo exacto si falla. Esto cerró el defecto
+  funcional nº 1 del informe v1.2 (movimientos que desaparecían por fecha
+  mal escrita).
+
+---
+
+## 7. Interfaz (v1.2) e icono (v1.4)
+
+- **Inicio tipo tarjeta bancaria clara**: degradado celeste, balance del mes
+  grande (rojo si negativo), ingresos/egresos del mes y balance de hoy;
+  botones grandes **⬇ Egreso** (rojo) / **⬆ Ingreso** (verde) de 60dp con
+  tipo preseleccionado; movimientos de hoy debajo.
+- **Categorías con color**: círculo pastel con icono en cada fila, chips de
+  color, barras y dona con el mismo color por categoría.
+- **Análisis**: últimos 7 días, mes, **dona** dibujada con `Canvas`
+  (`DonaView`, gris si no hay egresos) y barras proporcionales al máximo.
+- **Tema claro** (`Material.Light.NoActionBar`, fondo `#F4F8FF`, acento
+  `#2E6BC4`, texto `#16324F`). Sin tema oscuro ni personalización.
+- **Sin animaciones** desde v1.2, por decisión de Josué.
+- **Icono v1.4**: imagen de Josué (cuadrado azul, moneda dorada `$`) en
+  legacy 48/72/96/144/192 px con esquinas transparentes y **adaptativo**
+  API 26+ (fondo `#214E78` + moneda en zona segura, `roundIcon` incluido).
+  Reproducible desde `app/icono-fuente.png.b64` +
+  `herramientas/generar_icono.py` en cada compilación, sin binarios sueltos.
+
+---
+
+## 8. Compilación y publicación
+
+`./compilar.sh` compila **sin Gradle** (JDK 17 + build-tools 34):
+
+```
+version.properties → manifiesto generado + Version.java + nombre del APK
+→ generar_icono.py (PNG por densidad) → aapt2 compile/link → javac
+→ tests (TestCalculos) → d8 (min-api 26) → zipalign
+→ apksigner sign (llave en privado/) → apksigner verify + SHA-256
+```
+
+- **Versión única (v1.3)**: solo se edita `version.properties`; manifiesto,
+  constantes y nombre del APK se sincronizan solos. Cerró el riesgo de
+  versión duplicada a mano señalado en el informe v1.2.
+- Publicación: push a `main` (código + README/PLAN/informe en la misma
+  versión) y Release `vX.Y` Latest con un solo APK asset, desde Oficina.
+- Sin CI: compilar, probar y publicar es manual (script + navegador).
+- Comandos exactos en el README, sección «Compilar, firmar y verificar».
+
+---
+
+## 9. Tests y verificación
+
+- `tests/TestCalculos.java`: **33/33** desde v1.3 (antes 10/10), ejecutados
+  por `compilar.sh`. Cubren balance, formato con miles (positivo/negativo),
+  parseo (`1,500`, `150,50`, `150.50`, `$1,234.50`, `-$1,234.50`) y rechazos
+  ambiguos, escape CSV, comparación de versiones, PIN (validez, hash) y
+  backoff (`Seguridad.esperaPinSegundos()`).
+- Verificado sobre cada APK v1.0–v1.4: paquete, versionCode/Name (desde
+  v1.1), firma válida y certificado idéntico; SHA-256 de la tabla §1.
+- **No hay** tests de interfaz, base de datos, biometría ni actualizador:
+  esas rutas solo se validan en el teléfono real.
+- **Pendiente de prueba en campo (Josué)**: v1.4 encima de v1.3 (o vía
+  actualizador), nuevo icono en el launcher, huella/PIN y datos intactos;
+  de v1.3, registrar `150,50` y `1,500`, selector de fecha y espera tras
+  fallar el PIN. Hasta esa prueba, «construida y publicada» no es
+  «verificada en su teléfono».
+
+---
+
+## 10. Limitaciones conocidas (código v1.4)
+
+### Funcionales
+1. **Borrar sin confirmación ni deshacer**: un toque en «Borrar» elimina al instante.
+2. Sin búsqueda, filtros por mes/categoría ni paginación: el Historial carga
+   **todos** los movimientos (con miles, abrir la pestaña se volverá lento).
+3. Categorías fijas; sin presupuestos, recurrentes, cuentas múltiples
+   (efectivo/tarjeta) ni adjuntos de recibos.
+4. CSV solo de salida y como texto compartido; sin importar/restaurar.
+5. Una categoría desconocida en BD dejaría el spinner sin selección al editar.
+
+### Técnicas
+6. `MainActivity` monolítica (519 líneas): UI + BD + seguridad + actualizador.
+7. Sin migraciones de BD versionadas ni índices (irrelevante al volumen actual).
+8. Rotación recrea la actividad: con bloqueo activo exige re-autenticar y el
+   formulario abierto se pierde.
+9. Accesibilidad básica: iconos emoji sin descripción para lector de pantalla,
+   contraste justo en algunos colores de categoría.
+10. Sin CI; publicación manual con disciplina de release (README).
+
+### Seguridad (resumen de §4.4)
+11. BD sin cifrar; PIN corto (con backoff desde v1.3); biometría sin llave
+    criptográfica. Respaldo en la nube ya excluye BD y PIN (v1.3).
+
+### Corregido desde el informe v1.2
+- Fecha sin validar → DatePicker + validación ISO (v1.3).
+- Parseo `150,50` → 15050 pesos → centavos sin ambigüedad (v1.3).
+- Sin separador de miles → `$1,234.50` en toda la app (v1.3).
+- PIN sin límite de intentos → backoff persistido (v1.3).
+- `allowBackup` con BD incluida → reglas de exclusión explícitas (v1.3).
+- Versión duplicada a mano → `version.properties` única (v1.3).
+- Icono provisional una densidad → icono de Josué, todas + adaptativo (v1.4).
+
+---
+
+## 11. Recomendaciones priorizadas
+
+**Corto plazo (cambios pequeños y seguros):**
+1. Confirmación al borrar + «Deshacer» temporal.
+2. Respaldo seguro y probado de la llave de firma fuera de este equipo.
+3. Prueba en teléfono de cada release instalando encima, antes de darla por verificada.
+
+**Mediano plazo:**
+4. Importar/restaurar CSV y respaldo a archivo real (adjunto, no texto).
+5. Filtros de historial por mes/categoría y carga por páginas.
+6. Cifrar la BD con llave en AndroidKeyStore desbloqueada por biometría
+   (convierte el bloqueo en cifrado real; cambio mayor, planear con calma).
+7. Dividir `MainActivity` (UI, datos, actualizador, bloqueo) y tests
+   instrumentados mínimos antes de funciones grandes.
+
+**Operación:**
+8. Mantener la disciplina: una release = un APK, etiqueta `vX.Y` =
+   versionName, versionCode creciente, README/PLAN/informe al día en el
+   mismo push que el código.
+
+---
+
+## 12. Conclusión
+
+De v1.0 a v1.4, Control Gastos Diarios creció de MVP local a app personal
+completa sin perder su filosofía: 683 líneas de Java sin dependencias, datos
+locales en centavos enteros, bloqueo huella/PIN con backoff, actualizador
+que verifica paquete, versión y firma, visual claro sin animaciones e icono
+propio. Las debilidades del informe v1.2 más importantes (fecha, montos,
+PIN, respaldo, versión duplicada) se cerraron en v1.3; quedan conocidas y
+acotadas el borrado sin confirmación, la BD sin cifrar y el monolito. La
+siguiente validación real es la prueba de Josué en su teléfono con v1.4
+instalada encima.

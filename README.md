@@ -1,5 +1,35 @@
 # Control Gastos Diarios
-App Android simple (tema claro, iconos visuales) para registrar ingresos y egresos diarios, ver balance y analizar.
+
+App Android nativa, simple y personal para registrar ingresos y egresos diarios,
+ver el balance y analizar en qué se va el dinero. Tema claro, iconos visuales,
+**sin animaciones**, sin cuenta, sin servidor y sin analítica: los datos viven
+solo en el teléfono (SQLite local). La única salida a red es el actualizador,
+que consulta GitHub Releases.
+
+- **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código; nunca datos)
+- **Descargas:** https://github.com/josue5793/control-gastos-diarios/releases
+- **Paquete:** `com.josue.gastos` · Android 8.0+ (API 26) · Java 17, sin Gradle, sin Kotlin, sin AndroidX
+- **Versión actual del código:** v1.4 (versionCode 5), ver `version.properties`
+
+## Documentación
+
+- [PLAN.md](PLAN.md) — propósito, filosofía, flujo de trabajo, decisiones y pendientes.
+- [INFORME-TECNICO.md](INFORME-TECNICO.md) — informe técnico vigente (hasta v1.4): arquitectura, datos, seguridad, actualizador, tests y limitaciones.
+- [INFORME-TECNICO-v1.2.md](INFORME-TECNICO-v1.2.md) — informe histórico de la v1.2 (foto de ese momento; varias limitaciones ahí ya se corrigieron en v1.3).
+
+## Historial de versiones
+
+Todas las versiones comparten la **misma llave de firma** (custodia fuera del
+repo, en `privado/` local): cada una instala encima de la anterior conservando
+los datos, sin desinstalar.
+
+| Versión | versionCode | Fecha | Qué trae | Release |
+|---|---|---|---|---|
+| v1.0 | — (MVP) | 1 ene 2027 | Registro ingreso/egreso, balance hoy/mes, historial editable, análisis 7 días/mes/categoría, CSV | [v1.0](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.0) |
+| v1.1 | 2 | 1 ene 2027 | Configuración, bloqueo huella/PIN, actualizador automático desde GitHub Releases | [v1.1](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.1) |
+| v1.2 | 3 | 1 ene 2027 | Visual: tarjeta bancaria clara, botones ingreso/egreso, categorías con color, dona/barras, sin animaciones | [v1.2](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.2) |
+| v1.3 | 4 | 1 ene 2027 | Montos sin ambigüedad, separador de miles, selector de fecha, backoff de PIN, respaldo sin datos, versión única | [v1.3](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.3) |
+| v1.4 | 5 | 1 ene 2027 | Nuevo icono de Josué (moneda dorada `$` sobre azul), todas las densidades + adaptativo | ver [Releases](https://github.com/josue5793/control-gastos-diarios/releases) |
 
 ## MVP 1.0 (1 ene 2027)
 - Inicio: balance de hoy y del mes, ingresos/egresos, movimientos de hoy.
@@ -13,12 +43,8 @@ App Android simple (tema claro, iconos visuales) para registrar ingresos y egres
 - ⚙️ Zona de **Configuración**: seguridad, actualizaciones, datos/CSV y versión.
 - 🔐 **Bloqueo con huella / PIN**: PIN propio de 4–6 dígitos (guardado con sal + SHA-256 estirado, nunca en claro); huella o credencial del equipo cuando el teléfono lo permite; se bloquea al salir de la app y la pantalla queda protegida (FLAG_SECURE).
 - ⬆️ **Actualizador automático**: revisa GitHub Releases al abrir (máx. 1 vez al día, configurable) o con el botón «Buscar actualización ahora»; si hay versión nueva ofrece descargar, verifica paquete, versión y **misma firma** antes de instalar encima. Android pedirá confirmar la instalación y, la primera vez, permitir instalar desde la app.
-- ⚠️ **Limitación actual**: el repositorio es **privado**, y GitHub responde 404 a quien no tiene sesión, así que la app no puede descargar la actualización sola todavía. Para que funcione sin intervención: hacer público el repositorio (solo código, sin datos) o publicar el APK en un canal público. La app avisa este motivo en pantalla.
+- 🌐 El repositorio se hizo **público** (solo código, sin datos) para que la app pueda descargar la actualización sin sesión de GitHub: con repo privado, GitHub responde 404 a quien no tiene sesión (comprobado en esta versión).
 - Misma llave de firma que la 1.0: instala encima sin desinstalar y conserva los datos.
-
-## Compilar
-`./compilar.sh` (JDK 17 + Android build-tools 34 en ~/workspace/android-tools). La llave vive en `privado/` local, nunca en el repo.
-Tests: `tests/TestCalculos.java` (los ejecuta `compilar.sh`).
 
 ## v1.2 (1 ene 2027) — Visual
 - 💳 Inicio tipo **tarjeta bancaria clara** con balance del mes grande, ingresos/egresos y balance de hoy.
@@ -27,7 +53,6 @@ Tests: `tests/TestCalculos.java` (los ejecuta `compilar.sh`).
 - 📊 Análisis con **gráfica de dona** de egresos del mes + barras de colores por categoría.
 - **Sin animaciones**, por decisión de Josué.
 - Flujo: huella/PIN → balance → registro rápido → historial/análisis → ajustes.
-- Repositorio público (solo código) para que el actualizador descargue solo.
 - Misma llave de firma: instala encima de 1.0/1.1 conservando datos.
 
 ## v1.3 (1 ene 2027) — Montos, fecha y seguridad práctica
@@ -43,3 +68,45 @@ Tests: `tests/TestCalculos.java` (los ejecuta `compilar.sh`).
 - 🪙 **Nuevo icono**: cuadrado azul con moneda dorada `$` (imagen de Josué), en todas las densidades (legacy 48–192 px) y **adaptativo** API 26+ (fondo azul `#214E78` + moneda centrada en zona segura, también `roundIcon`).
 - Fuente reproducible en el repo: `app/icono-fuente.png.b64` (PNG 512×512 en base64); `herramientas/generar_icono.py` regenera los PNG al compilar (`compilar.sh`), sin binarios sueltos ni datos.
 - Misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.3 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones.
+
+## Privacidad y seguridad (resumen)
+
+- Sin cuenta, sin servidor propio, sin analítica, sin publicidad, sin rastreadores.
+- El dinero se guarda en **centavos enteros** en SQLite local (`gastos.db`); el repo público contiene solo código, jamás movimientos.
+- Bloqueo huella/PIN con PIN hasheado con sal, backoff de intentos, re-bloqueo al salir y `FLAG_SECURE`.
+- `gastos.db` y las preferencias del PIN quedan **fuera** del respaldo en la nube y de la transferencia entre equipos (reglas en `app/res/xml/`).
+- La base de datos **no está cifrada**: el bloqueo protege la entrada por la interfaz, no una extracción de archivos del teléfono. Detalle y limitaciones en [INFORME-TECNICO.md](INFORME-TECNICO.md).
+- La llave de firma vive fuera del repo (`privado/`, en `.gitignore`). **Perderla impediría actualizar encima para siempre**: es el activo más crítico del proyecto.
+
+## Compilar, firmar y verificar
+
+Requiere JDK 17 + Android build-tools 34 (en `~/workspace/android-tools`) y la
+llave local en `privado/` (nunca en el repo).
+
+```bash
+cd ~/workspace/control-gastos
+./compilar.sh   # tests + manifiesto/constantes desde version.properties
+                # + icono + firma con privado/ + apksigner verify + SHA-256
+
+# Verificación manual opcional:
+export PATH=$HOME/workspace/android-tools/jdk17/bin:$PATH
+BT=~/workspace/android-tools/sdk/build-tools/34.0.0
+$BT/apksigner verify --verbose --print-certs gastos-diarios-1.4.apk
+$BT/aapt2 dump badging gastos-diarios-1.4.apk | head -1
+sha256sum gastos-diarios-1.4.apk
+```
+
+Tests: `tests/TestCalculos.java` (33/33 en v1.3/v1.4; los ejecuta `compilar.sh`).
+
+## Publicación (disciplina de release)
+
+1. Cambiar solo `version.properties` (`VERSION` y `VERSION_CODE` siempre creciente).
+2. `./compilar.sh` en verde (tests + firma + SHA-256).
+3. Push a `main` con README/PLAN/informe actualizados en la misma versión.
+4. Release `vX.Y` marcada **Latest** con **un solo** APK asset (`gastos-diarios-X.Y.apk`) y notas de novedades.
+5. Prueba en el teléfono de Josué instalando **encima** de la versión anterior, conservando datos.
+
+## Pendiente
+
+- Prueba en teléfono de v1.4: actualizar encima (o vía actualizador), ver el nuevo icono en el launcher, abrir con huella y confirmar datos intactos.
+- Mejoras candidatas (sin construir hasta que Josué lo pida): confirmación + deshacer al borrar, búsqueda/filtros en historial, importar/restaurar CSV, cifrado de la BD con AndroidKeyStore. Ver [PLAN.md](PLAN.md).
