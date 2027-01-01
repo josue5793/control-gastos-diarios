@@ -78,6 +78,22 @@ public class TestCalculos{
     eq("Sin cambio",Calculos.notaTrasMigracion("Sin cambio","Sueldo","Sueldo"));
     eq("Capital inicial · Antes: Otro",
        Calculos.notaTrasMigracion("Capital inicial · Antes: Otro","Otro","Otro ingreso"));
+    // Temas/paletas v1.9: contraste AA en combinaciones de la interfaz
+    ok(Temas.PALETAS.length>=5);
+    eq("azul_dorado",Temas.porClave(null).clave);
+    eq("azul_dorado",Temas.porClave("inventado").clave);
+    eq("violeta",Temas.porClave("violeta").clave);
+    for(Temas.Paleta pal:Temas.PALETAS){
+      ok(Temas.contraste(0xFFFFFFFF,pal.primario)>=4.5);
+      ok(Temas.contraste(0xFFFFFFFF,pal.acento)>=4.5);
+      ok(Temas.contraste(pal.texto,pal.fondo)>=4.5);
+      ok(Temas.contraste(pal.texto,pal.superficie)>=4.5);
+      ok(Temas.contraste(pal.gris,pal.fondo)>=4.5);
+      ok(Temas.contraste(pal.gris,pal.superficie)>=4.5);
+      ok(Temas.contraste(pal.primario,pal.superficie)>=4.5);
+      ok(Temas.contraste(pal.acento,pal.superficie)>=4.5);
+    }
+    ok(Temas.contraste(0xFF000000,0xFFFFFFFF)>20.9);
     System.out.println("TESTS_OK "+n+"/"+n);
   }
 }

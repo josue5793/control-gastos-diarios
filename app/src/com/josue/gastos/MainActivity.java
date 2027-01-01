@@ -29,13 +29,21 @@ public class MainActivity extends Activity {
   static final String URL_RELEASES="https://api.github.com/repos/josue5793/control-gastos-diarios/releases/latest";
   // Categorías separadas por tipo (v1.8): ver Calculos.CATEGORIAS_*.
   static final String NOVEDADES=
-    "• Los ingresos tienen sus propias categorías: Sueldo, Ventas, Honorarios, Beca, Reembolso, Intereses, Renta, Capital inicial y Otro ingreso.\n"+
-    "• Los egresos conservan Comida, Transporte, Casa, Salud, Escuela, Trabajo y Otro.\n"+
-    "• Tus movimientos anteriores se migran solos sin perder datos y el Análisis muestra ingresos y egresos por categoría.";
-  static final int AZUL=0xFF2E6BC4, VERDE=0xFF1E9E6A, ROJO=0xFFE05252, TEXTO=0xFF16324F, GRIS=0xFF5B7186;
+    "• Nueva carátula profesional y elegante, con colores vivos y balance protagonista.\n"+
+    "• En Configuración → Personalización puedes cambiar los colores de la app: 6 temas (Azul dorado, Esmeralda, Coral vivo, Violeta, Turquesa y Rojo vino).\n"+
+    "• El tema elegido se aplica al instante, se recuerda al cerrar y mantiene contraste legible (AA). Sin animaciones.";
+  static final int VERDE=0xFF047857, ROJO=0xFFB91C1C;
+  // Colores del tema elegido (v1.9): se cargan de Temas según ajustes.
+  Temas.Paleta paleta; int AZUL,TEXTO,GRIS,ACENTO,FONDO,SUPERFICIE,BORDE;
+  List<Button> navBotones=new ArrayList<>();
+  void cargarTema(){
+    paleta=Temas.porClave(prefs.getString("tema",null));
+    AZUL=paleta.primario; ACENTO=paleta.acento; FONDO=paleta.fondo;
+    SUPERFICIE=paleta.superficie; TEXTO=paleta.texto; GRIS=paleta.gris; BORDE=paleta.borde;
+  }
 
   protected void onCreate(Bundle b){ super.onCreate(b);
-    prefs=getSharedPreferences("ajustes",MODE_PRIVATE);
+    prefs=getSharedPreferences("ajustes",MODE_PRIVATE); cargarTema();
     instalarCapturaErrores(); aplicarCapturas();
     db=openOrCreateDatabase("gastos.db",MODE_PRIVATE,null);
     db.execSQL("CREATE TABLE IF NOT EXISTS movimientos(id INTEGER PRIMARY KEY AUTOINCREMENT,tipo INTEGER,monto INTEGER,categoria TEXT,nota TEXT,fecha TEXT)");
@@ -134,16 +142,19 @@ public class MainActivity extends Activity {
     omitirBloqueo=true; startActivity(Intent.createChooser(i,"Enviar LOGS"));
   }
   void crearInterfaz(){ if(interfazCreada){ mostrar(); return; } interfazCreada=true;
-    LinearLayout raiz=new LinearLayout(this); raiz.setOrientation(LinearLayout.VERTICAL); raiz.setBackgroundColor(0xFFF4F8FF);
+    LinearLayout raiz=new LinearLayout(this); raiz.setOrientation(LinearLayout.VERTICAL); raiz.setBackgroundColor(FONDO);
     LinearLayout cab=new LinearLayout(this); cab.setPadding(dp(20),dp(18),dp(20),dp(8)); cab.setGravity(Gravity.CENTER_VERTICAL);
-    titulo=texto("💰 Gastos Diarios",24,TEXTO,true); cab.addView(titulo,new LinearLayout.LayoutParams(0,-2,1));
+    LinearLayout cabCol=new LinearLayout(this); cabCol.setOrientation(LinearLayout.VERTICAL);
+    titulo=texto("💰 Gastos Diarios",25,TEXTO,true); cabCol.addView(titulo);
+    cabCol.addView(texto("Tu dinero, claro cada día · "+paleta.nombre,13,GRIS,false));
+    cab.addView(cabCol,new LinearLayout.LayoutParams(0,-2,1));
     Button exp=boton("CSV",AZUL); exp.setOnClickListener(v->exportar()); cab.addView(exp);
     raiz.addView(cab);
     ScrollView sc=new ScrollView(this); contenido=new LinearLayout(this); contenido.setOrientation(LinearLayout.VERTICAL); contenido.setPadding(dp(16),dp(8),dp(16),dp(16));
     sc.addView(contenido); raiz.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
-    LinearLayout nav=new LinearLayout(this); nav.setBackgroundColor(Color.WHITE); nav.setPadding(dp(8),dp(8),dp(8),dp(12));
+    LinearLayout nav=new LinearLayout(this); nav.setBackgroundColor(SUPERFICIE); navBotones.clear(); nav.setPadding(dp(8),dp(8),dp(8),dp(12));
     nav.addView(navBtn("🏠\nInicio","inicio")); nav.addView(navBtn("🧾\nHistorial","historial"));
-    Button mas=boton("＋ Registrar",VERDE); mas.setOnClickListener(v->formulario(null));
+    Button mas=boton("＋ Registrar",ACENTO); mas.setOnClickListener(v->formulario(null));
     nav.addView(mas,new LinearLayout.LayoutParams(0,dp(56),1.2f));
     nav.addView(navBtn("📊\nAnálisis","analisis")); nav.addView(navBtn("⚙️\nAjustes","ajustes"));
     raiz.addView(nav); setContentView(raiz); mostrar();
@@ -152,10 +163,21 @@ public class MainActivity extends Activity {
   TextView texto(String s,int sp,int color,boolean bold){ TextView t=new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(color); if(bold)t.setTypeface(Typeface.DEFAULT_BOLD); return t; }
   Button boton(String s,int color){ Button b=new Button(this); b.setText(s); b.setTextColor(Color.WHITE); b.setAllCaps(false); b.setTextSize(15);
     GradientDrawable g=new GradientDrawable(); g.setColor(color); g.setCornerRadius(dp(16)); b.setBackground(g); return b; }
-  Button navBtn(String s,String p){ Button b=new Button(this); b.setText(s); b.setAllCaps(false); b.setTextSize(13); b.setTextColor(TEXTO); b.setBackgroundColor(Color.TRANSPARENT);
-    b.setOnClickListener(v->{pantalla=p; mostrar();}); b.setLayoutParams(new LinearLayout.LayoutParams(0,dp(56),1)); return b; }
+  Button navBtn(String s,String p){ Button b=new Button(this); b.setText(s); b.setAllCaps(false); b.setTextSize(12);
+    b.setTag(p); b.setMinWidth(0); b.setMinimumWidth(0); b.setPadding(dp(2),dp(4),dp(2),dp(4));
+    b.setOnClickListener(v->{pantalla=p; mostrar();}); b.setLayoutParams(new LinearLayout.LayoutParams(0,dp(56),1));
+    navBotones.add(b); return b; }
+  void pintarNav(){
+    for(Button b:navBotones){
+      boolean sel=pantalla.equals(b.getTag());
+      GradientDrawable g=new GradientDrawable(); g.setCornerRadius(dp(16));
+      g.setColor(sel?AZUL:Color.TRANSPARENT); b.setBackground(g);
+      b.setTextColor(sel?Color.WHITE:TEXTO);
+      b.setTypeface(sel?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
+    }
+  }
   LinearLayout tarjeta(){ LinearLayout l=new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(dp(18),dp(16),dp(18),dp(16));
-    GradientDrawable g=new GradientDrawable(); g.setColor(Color.WHITE); g.setCornerRadius(dp(20)); g.setStroke(dp(1),0xFFDCE9F7); l.setBackground(g);
+    GradientDrawable g=new GradientDrawable(); g.setColor(SUPERFICIE); g.setCornerRadius(dp(20)); g.setStroke(dp(1),BORDE); l.setBackground(g);
     LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.bottomMargin=dp(12); l.setLayoutParams(p); return l; }
 
   List<Object[]> leer(String where,String[] args){
@@ -209,13 +231,13 @@ public class MainActivity extends Activity {
       cal.get(Calendar.YEAR),cal.get(Calendar.MONTH),cal.get(Calendar.DAY_OF_MONTH)).show();
   }
 
-  void mostrar(){ contenido.removeAllViews();
+  void mostrar(){ pintarNav(); contenido.removeAllViews();
     if(pantalla.equals("inicio")) inicio(); else if(pantalla.equals("historial")) historial();
     else if(pantalla.equals("ajustes")) ajustes(); else analisis();
   }
   void bloqueBalance(String etiqueta,List<Object[]> ms){
     long[] t=totales(ms); LinearLayout c=tarjeta();
-    c.addView(texto(etiqueta,14,GRIS,true));
+    c.addView(texto(etiqueta,14,AZUL,true));
     c.addView(texto(Calculos.dinero(t[2]),34,t[2]>=0?VERDE:ROJO,true));
     c.addView(texto("⬆ Ingresos  "+Calculos.dinero(t[0])+"      ⬇ Egresos  "+Calculos.dinero(t[1]),15,TEXTO,false));
     contenido.addView(c);
@@ -223,13 +245,20 @@ public class MainActivity extends Activity {
   void inicio(){
     long[] th=totales(leer("WHERE fecha=?",new String[]{hoy()}));
     long[] tm=totales(leer("WHERE substr(fecha,1,7)=?",new String[]{hoy().substring(0,7)}));
+    // Carátula v1.9: degradado vivo primario -> acento, texto blanco AA.
     LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL); card.setPadding(dp(22),dp(20),dp(22),dp(20));
-    GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFFDCEEFF,0xFFB9D9FF,0xFFF4F8FF});
-    g.setCornerRadius(dp(28)); g.setStroke(dp(1),0xFF9CC4F2); card.setBackground(g);
+    GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{AZUL,ACENTO});
+    g.setCornerRadius(dp(28)); card.setBackground(g); card.setElevation(dp(4));
     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.bottomMargin=dp(14); card.setLayoutParams(cp);
-    card.addView(texto("💳  GASTOS DIARIOS",14,AZUL,true));
+    LinearLayout filaMarca=new LinearLayout(this); filaMarca.setGravity(Gravity.CENTER_VERTICAL);
+    filaMarca.addView(texto("💳  GASTOS DIARIOS",14,Color.WHITE,true),new LinearLayout.LayoutParams(0,-2,1));
+    TextView chipVersion=texto("v"+VERSION,12,Color.WHITE,true); chipVersion.setGravity(Gravity.CENTER);
+    GradientDrawable gv=new GradientDrawable(); gv.setColor(0x33FFFFFF); gv.setCornerRadius(dp(12));
+    gv.setStroke(dp(1),0x66FFFFFF); chipVersion.setBackground(gv); chipVersion.setPadding(dp(10),dp(3),dp(10),dp(3));
+    filaMarca.addView(chipVersion);
+    card.addView(filaMarca);
     LinearLayout filaSaldo=new LinearLayout(this); filaSaldo.setGravity(Gravity.CENTER_VERTICAL);
-    filaSaldo.addView(texto("Balance del mes",14,GRIS,false),new LinearLayout.LayoutParams(0,-2,1));
+    filaSaldo.addView(texto("Balance del mes",14,Color.WHITE,false),new LinearLayout.LayoutParams(0,-2,1));
     Button ojo=new Button(this);
     ojo.setText(saldoVisible()?"👁️":"🙈"); ojo.setTextSize(20); ojo.setAllCaps(false);
     ojo.setBackgroundColor(Color.TRANSPARENT); ojo.setMinWidth(0); ojo.setMinimumWidth(0);
@@ -243,8 +272,24 @@ public class MainActivity extends Activity {
     });
     filaSaldo.addView(ojo,new LinearLayout.LayoutParams(dp(56),dp(44)));
     card.addView(filaSaldo);
-    card.addView(texto(dineroPrincipal(tm[2]),38,!saldoVisible()||tm[2]>=0?TEXTO:ROJO,true));
-    card.addView(texto("⬆ "+dineroDetalle(tm[0])+"    ⬇ "+dineroDetalle(tm[1])+"    Hoy: "+dineroDetalle(th[2]),15,TEXTO,false));
+    card.addView(texto(dineroPrincipal(tm[2]),42,Color.WHITE,true));
+    LinearLayout detalle=new LinearLayout(this);
+    String[][] datosDetalle={{"⬆ Ingresos",dineroDetalle(tm[0])},{"⬇ Egresos",dineroDetalle(tm[1])},{"Hoy",dineroDetalle(th[2])}};
+    for(int i=0;i<datosDetalle.length;i++){
+      LinearLayout mini=new LinearLayout(this); mini.setOrientation(LinearLayout.VERTICAL);
+      mini.setPadding(dp(10),dp(8),dp(10),dp(8));
+      GradientDrawable gm=new GradientDrawable(); gm.setColor(0x2EFFFFFF); gm.setCornerRadius(dp(16));
+      gm.setStroke(dp(1),0x4DFFFFFF); mini.setBackground(gm);
+      mini.addView(texto(datosDetalle[i][0],12,Color.WHITE,false));
+      TextView valor=texto(datosDetalle[i][1],15,Color.WHITE,true);
+      valor.setAutoSizeTextTypeUniformWithConfiguration(11,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+      mini.addView(valor);
+      LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-2,1);
+      if(i<datosDetalle.length-1) mp.rightMargin=dp(8);
+      detalle.addView(mini,mp);
+    }
+    LinearLayout.LayoutParams dpDetalle=new LinearLayout.LayoutParams(-1,-2); dpDetalle.topMargin=dp(12);
+    card.addView(detalle,dpDetalle);
     contenido.addView(card);
     LinearLayout rapido=new LinearLayout(this);
     Button bEgr=boton("⬇  Egreso",ROJO); bEgr.setTextSize(18); bEgr.setOnClickListener(v->formulario(null,0));
@@ -270,7 +315,7 @@ public class MainActivity extends Activity {
     protected void onDraw(Canvas cv){ super.onDraw(cv); long total=0; for(long v:datos.values())total+=v;
       Paint pt=new Paint(Paint.ANTI_ALIAS_FLAG); pt.setStyle(Paint.Style.STROKE); pt.setStrokeWidth(dp(28));
       RectF r=new RectF(dp(20),dp(20),getWidth()-dp(20),getHeight()-dp(20));
-      if(total==0){pt.setColor(0xFFDCE9F7);cv.drawArc(r,0,360,false,pt);return;}
+      if(total==0){pt.setColor(BORDE);cv.drawArc(r,0,360,false,pt);return;}
       float ini=-90; for(Map.Entry<String,Long> e:datos.entrySet()){float barrido=(float)(360.0*e.getValue()/total);pt.setColor(colorCat(e.getKey()));cv.drawArc(r,ini,barrido,false,pt);ini+=barrido;}
     } }
   void fila(Object[] m){
@@ -466,6 +511,37 @@ public class MainActivity extends Activity {
     contenido.addView(texto("⚙️ Configuración",20,TEXTO,true));
     LinearLayout per=tarjetaDesplegable("personalizacion","🎨 Personalización",true);
     per.addView(texto("Cómo se ve tu ventana principal. El ojo 👁️ de Inicio hace lo mismo que el primer interruptor.",14,GRIS,false));
+    per.addView(texto("Colores de la app",16,TEXTO,true));
+    per.addView(texto("Elige un tema: se aplica al instante en toda la app y se recuerda al cerrar. Todos mantienen texto legible (contraste AA).",13,GRIS,false));
+    for(int r=0;r<(Temas.PALETAS.length+1)/2;r++){
+      LinearLayout filaTema=new LinearLayout(this);
+      for(int col=0;col<2;col++){
+        int i=r*2+col;
+        LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(56),1);
+        tp.setMargins(dp(3),dp(4),dp(3),dp(4));
+        if(i>=Temas.PALETAS.length){ filaTema.addView(new View(this),tp); continue; }
+        Temas.Paleta pal=Temas.PALETAS[i];
+        boolean sel=pal.clave.equals(paleta.clave);
+        Button btnTema=new Button(this);
+        btnTema.setText((sel?"✓ ":"")+pal.nombre); btnTema.setAllCaps(false);
+        btnTema.setTextSize(14); btnTema.setTextColor(Color.WHITE);
+        btnTema.setTypeface(Typeface.DEFAULT_BOLD);
+        btnTema.setMinWidth(0); btnTema.setMinimumWidth(0);
+        btnTema.setContentDescription("Tema "+pal.nombre+(sel?", elegido":""));
+        GradientDrawable gt=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+          new int[]{pal.primario,pal.acento});
+        gt.setCornerRadius(dp(16));
+        if(sel) gt.setStroke(dp(3),TEXTO);
+        btnTema.setBackground(gt);
+        btnTema.setOnClickListener(v->{
+          prefs.edit().putString("tema",pal.clave).apply();
+          cargarTema(); interfazCreada=false; crearInterfaz();
+          Toast.makeText(this,"Tema "+pal.nombre+" 🎨",Toast.LENGTH_SHORT).show();
+        });
+        filaTema.addView(btnTema,tp);
+      }
+      per.addView(filaTema);
+    }
     LinearLayout filaSaldoVis=new LinearLayout(this);
     interruptorEn(filaSaldoVis,"Mostrar saldo en la ventana principal",saldoVisible(),checked->{
       prefs.edit().putBoolean("saldo_visible",checked).apply();
@@ -567,7 +643,7 @@ public class MainActivity extends Activity {
   void mostrarBloqueo(){
     interfazCreada=false;
     LinearLayout raiz=new LinearLayout(this); raiz.setOrientation(LinearLayout.VERTICAL);
-    raiz.setGravity(Gravity.CENTER); raiz.setBackgroundColor(0xFFF4F8FF); raiz.setPadding(dp(32),dp(32),dp(32),dp(32));
+    raiz.setGravity(Gravity.CENTER); raiz.setBackgroundColor(FONDO); raiz.setPadding(dp(32),dp(32),dp(32),dp(32));
     raiz.addView(texto("🔐",56,TEXTO,false));
     raiz.addView(texto("Gastos Diarios",26,TEXTO,true));
     raiz.addView(texto("Desbloquea con tu huella o tu PIN",15,GRIS,false));

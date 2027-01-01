@@ -58,7 +58,9 @@ Abrir app → (si bloqueo activo) huella/PIN → Inicio (tarjeta de balance)
 
 | v1.7 | Publicada; prueba en teléfono pendiente | Zona Personalización en Configuración, opciones en tarjetas desplegables categorizadas (estado recordado) y ojo mostrar/ocultar saldo principal persistente |
 
-| v1.8 | Publicada como [Release Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.8); prueba en teléfono pendiente | Categorías propias de ingresos (Sueldo, Ventas, Honorarios, Beca, Reembolso, Intereses, Renta, Capital inicial, Otro ingreso) separadas de egresos, migración automática idempotente de datos existentes y análisis de ingresos por categoría |
+| v1.8 | Publicada; prueba en teléfono pendiente | Categorías propias de ingresos (Sueldo, Ventas, Honorarios, Beca, Reembolso, Intereses, Renta, Capital inicial, Otro ingreso) separadas de egresos, migración automática idempotente de datos existentes y análisis de ingresos por categoría |
+
+| v1.9 | Publicada como [Release Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.9); prueba en teléfono pendiente | Nueva carátula profesional elegante con colores vivos (degradado primario→acento) y 6 temas/paletas en Personalización, persistentes, aplicación inmediata y contraste AA verificado por tests, sin animaciones |
 
 Todas comparten la **misma llave de firma**: cada versión instala encima de
 la anterior conservando `gastos.db`. Nunca publicar una actualización firmada
@@ -76,6 +78,10 @@ con una llave distinta ni pedir desinstalar para actualizar.
   ingresos Sueldo, Ventas, Honorarios, Beca, Reembolso, Intereses, Renta,
   Capital inicial, Otro ingreso. Los datos anteriores se migran solos
   (idempotente; la categoría original queda en la nota si cambia).
+- **Temas de colores** (v1.9): 6 paletas vivas en Personalización
+  (Azul dorado por defecto, Esmeralda, Coral vivo, Violeta, Turquesa,
+  Rojo vino), persistentes y aplicadas al instante; toda paleta nueva
+  debe pasar contraste AA ≥ 4.5:1 en tests antes de publicarse.
 - **CSV solo de salida** (texto compartido); sin importar/restaurar todavía.
 - **Versión única** en `version.properties`; `compilar.sh` sincroniza
   manifiesto, constantes y nombre del APK, corre tests y verifica firma.
@@ -104,9 +110,9 @@ misma versión que el código) y con Release Latest de un solo APK.
 
 ## Pendientes y candidatas (sin construir hasta que Josué lo pida)
 
-1. Prueba en teléfono de v1.8: categorías propias al registrar ingreso/
-   egreso, migración del historial anterior y análisis de ingresos por
-   categoría (y de paso el ojo de saldo de v1.7).
+1. Prueba en teléfono de v1.9: nueva carátula, cambio entre los 6 temas,
+   persistencia al cerrar/reabrir y legibilidad en cada tema (y de paso
+   categorías de ingreso v1.8 y ojo de saldo v1.7).
 2. Confirmación al borrar + «Deshacer» temporal.
 3. Búsqueda/filtros de historial por mes/categoría y carga por páginas.
 4. Importar/restaurar CSV y respaldo a archivo real.

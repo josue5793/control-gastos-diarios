@@ -23,6 +23,7 @@ javac -encoding UTF-8 -d build/test-classes \
   app/src/com/josue/gastos/Calculos.java \
   app/src/com/josue/gastos/Seguridad.java \
   app/src/com/josue/gastos/VersionUtil.java \
+  app/src/com/josue/gastos/Temas.java \
   tests/TestCalculos.java
 java -ea -cp build/test-classes TestCalculos
 
