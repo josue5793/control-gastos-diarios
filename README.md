@@ -9,7 +9,7 @@ que consulta GitHub Releases.
 - **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código; nunca datos)
 - **Descargas:** https://github.com/josue5793/control-gastos-diarios/releases
 - **Paquete:** `com.josue.gastos` · Android 8.0+ (API 26) · Java 17, sin Gradle, sin Kotlin, sin AndroidX
-- **Versión actual del código:** v1.4 (versionCode 5), ver `version.properties`
+- **Versión actual:** v1.4 (versionCode 5), ver `version.properties` · **Release Latest:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.4
 
 ## Documentación
 
@@ -29,7 +29,7 @@ los datos, sin desinstalar.
 | v1.1 | 2 | 1 ene 2027 | Configuración, bloqueo huella/PIN, actualizador automático desde GitHub Releases | [v1.1](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.1) |
 | v1.2 | 3 | 1 ene 2027 | Visual: tarjeta bancaria clara, botones ingreso/egreso, categorías con color, dona/barras, sin animaciones | [v1.2](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.2) |
 | v1.3 | 4 | 1 ene 2027 | Montos sin ambigüedad, separador de miles, selector de fecha, backoff de PIN, respaldo sin datos, versión única | [v1.3](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.3) |
-| v1.4 | 5 | 1 ene 2027 | Nuevo icono de Josué (moneda dorada `$` sobre azul), todas las densidades + adaptativo | ver [Releases](https://github.com/josue5793/control-gastos-diarios/releases) |
+| v1.4 | 5 | 1 ene 2027 | Nuevo icono de Josué (moneda dorada `$` sobre azul), todas las densidades + adaptativo | [v1.4 Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.4) |
 
 ## MVP 1.0 (1 ene 2027)
 - Inicio: balance de hoy y del mes, ingresos/egresos, movimientos de hoy.
@@ -65,6 +65,7 @@ los datos, sin desinstalar.
 - Misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.2 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones.
 
 ## v1.4 (1 ene 2027) — Icono de Josué
+- 🚀 **Release Latest publicada:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.4 (asset único `gastos-diarios-1.4.apk`).
 - 🪙 **Nuevo icono**: cuadrado azul con moneda dorada `$` (imagen de Josué), en todas las densidades (legacy 48–192 px) y **adaptativo** API 26+ (fondo azul `#214E78` + moneda centrada en zona segura, también `roundIcon`).
 - Fuente reproducible en el repo: `app/icono-fuente.png.b64` (PNG 512×512 en base64); `herramientas/generar_icono.py` regenera los PNG al compilar (`compilar.sh`), sin binarios sueltos ni datos.
 - Misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.3 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones.

@@ -52,7 +52,7 @@ Abrir app → (si bloqueo activo) huella/PIN → Inicio (tarjeta de balance)
 | v1.1 | Publicada | Configuración, bloqueo huella/PIN, actualizador automático; repo hecho público para el actualizador |
 | v1.2 | Publicada | Visual: tarjeta bancaria clara, botones ingreso/egreso, categorías con color, dona/barras, sin animaciones |
 | v1.3 | Publicada | Montos sin ambigüedad (`150,50`), separador de miles, selector de fecha + validación ISO, backoff de PIN, respaldo sin datos, versión única (`version.properties`) |
-| v1.4 | Código y APK construidos; Release y prueba en teléfono pendientes de confirmar | Icono de Josué (moneda dorada `$` sobre azul) en todas las densidades + adaptativo |
+| v1.4 | Publicada como [Release Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.4); prueba en teléfono pendiente | Icono de Josué (moneda dorada `$` sobre azul) en todas las densidades + adaptativo |
 
 Todas comparten la **misma llave de firma**: cada versión instala encima de
 la anterior conservando `gastos.db`. Nunca publicar una actualización firmada
@@ -95,8 +95,8 @@ misma versión que el código) y con Release Latest de un solo APK.
 
 ## Pendientes y candidatas (sin construir hasta que Josué lo pida)
 
-1. Prueba en teléfono de v1.4 (icono, huella, datos intactos) y confirmación
-   de su Release como Latest.
+1. Prueba en teléfono de v1.4 (icono, huella, datos intactos), ya publicada
+   como Release Latest.
 2. Confirmación al borrar + «Deshacer» temporal.
 3. Búsqueda/filtros de historial por mes/categoría y carga por páginas.
 4. Importar/restaurar CSV y respaldo a archivo real.

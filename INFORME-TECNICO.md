@@ -2,7 +2,7 @@
 
 **Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 1.4 (versionCode 5) · **Paquete:** `com.josue.gastos`
 **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código)
-**Releases:** https://github.com/josue5793/control-gastos-diarios/releases
+**Releases:** https://github.com/josue5793/control-gastos-diarios/releases · **Latest v1.4:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.4
 
 Informe elaborado leyendo el código fuente real, verificando los APK y
 re-ejecutando los tests. Sustituye como documento vigente al
@@ -49,9 +49,12 @@ APK): cada versión instala encima de la anterior conservando datos.
 
 Commits en `main`: `cebc92d` (MVP 1.0), `421d8a1` (icono generado si falta),
 `87c6ed1` (v1.1), `38c2415` (v1.2), `52572e1` (v1.3), `5787066` (v1.4).
-Releases publicadas y verificadas: v1.0, v1.1, v1.2 y v1.3 (Latest en su
-momento, un APK por release). La Release v1.4 y la prueba en teléfono de
-Josué quedan pendientes de confirmar al cierre de esta documentación.
+Releases publicadas y verificadas: v1.0, v1.1, v1.2, v1.3 y v1.4 (Latest
+en su momento, un APK por release). La v1.4 es la **Release Latest**
+(https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.4),
+con asset único `gastos-diarios-1.4.apk` cuyo tamaño y SHA-256 coinciden
+con la tabla anterior. Solo queda pendiente la prueba en el teléfono de
+Josué.
 
 ---
 
