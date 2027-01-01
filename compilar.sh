@@ -20,6 +20,6 @@ mv build/dex/classes.dex build/classes.dex
 (cd build && zip -q base.apk classes.dex)
 $BT/zipalign -f 4 build/base.apk build/aligned.apk
 $BT/apksigner sign --ks privado/gastos.keystore --ks-pass "pass:$(cat privado/clave.txt)" \
-  --key-pass "pass:$(cat privado/clave.txt)" --out gastos-diarios-1.0.apk build/aligned.apk
-$BT/apksigner verify gastos-diarios-1.0.apk && echo FIRMA_OK
-ls -lh gastos-diarios-1.0.apk; sha256sum gastos-diarios-1.0.apk
+  --key-pass "pass:$(cat privado/clave.txt)" --out gastos-diarios-1.1.apk build/aligned.apk
+$BT/apksigner verify gastos-diarios-1.1.apk && echo FIRMA_OK
+ls -lh gastos-diarios-1.1.apk; sha256sum gastos-diarios-1.1.apk

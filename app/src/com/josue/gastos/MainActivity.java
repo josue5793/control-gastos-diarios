@@ -5,7 +5,16 @@ import android.database.*;
 import android.database.sqlite.*;
 import android.graphics.*;
 import android.graphics.drawable.*;
-import android.os.Bundle;
+import android.os.*;
+import android.net.Uri;
+import android.provider.Settings;
+import android.content.pm.*;
+import android.hardware.biometrics.*;
+import android.security.keystore.*;
+import org.json.*;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
 import android.view.*;
 import android.widget.*;
 import java.text.SimpleDateFormat;
@@ -14,12 +23,30 @@ import java.util.*;
 public class MainActivity extends Activity {
   SQLiteDatabase db; LinearLayout contenido; TextView titulo;
   String pantalla="inicio";
+  SharedPreferences prefs; boolean desbloqueado=false, autenticando=false, omitirBloqueo=false, interfazCreada=false;
+  static final String VERSION="1.1"; static final int VERSION_CODE=2;
+  static final String URL_RELEASES="https://api.github.com/repos/josue5793/control-gastos-diarios/releases/latest";
   static final String[] CATS={"Comida","Transporte","Casa","Salud","Escuela","Trabajo","Ventas","Sueldo","Otro"};
   static final int AZUL=0xFF2E6BC4, VERDE=0xFF1E9E6A, ROJO=0xFFE05252, TEXTO=0xFF16324F, GRIS=0xFF5B7186;
 
   protected void onCreate(Bundle b){ super.onCreate(b);
+    prefs=getSharedPreferences("ajustes",MODE_PRIVATE);
     db=openOrCreateDatabase("gastos.db",MODE_PRIVATE,null);
     db.execSQL("CREATE TABLE IF NOT EXISTS movimientos(id INTEGER PRIMARY KEY AUTOINCREMENT,tipo INTEGER,monto INTEGER,categoria TEXT,nota TEXT,fecha TEXT)");
+    manejarResultadoInstalacion(getIntent());
+    if(bloqueoActivo()){ getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); mostrarBloqueo(); }
+    else { desbloqueado=true; crearInterfaz(); buscarActualizacion(false); }
+  }
+  protected void onNewIntent(Intent i){ super.onNewIntent(i); setIntent(i); manejarResultadoInstalacion(i); }
+  protected void onStop(){ super.onStop();
+    if(bloqueoActivo()&&desbloqueado&&!autenticando&&!omitirBloqueo) desbloqueado=false;
+    omitirBloqueo=false;
+  }
+  protected void onResume(){ super.onResume();
+    if(bloqueoActivo()&&!desbloqueado&&!autenticando) mostrarBloqueo();
+  }
+  boolean bloqueoActivo(){ return prefs.getBoolean("bloqueo",false); }
+  void crearInterfaz(){ if(interfazCreada){ mostrar(); return; } interfazCreada=true;
     LinearLayout raiz=new LinearLayout(this); raiz.setOrientation(LinearLayout.VERTICAL); raiz.setBackgroundColor(0xFFF4F8FF);
     LinearLayout cab=new LinearLayout(this); cab.setPadding(dp(20),dp(18),dp(20),dp(8)); cab.setGravity(Gravity.CENTER_VERTICAL);
     titulo=texto("💰 Gastos Diarios",24,TEXTO,true); cab.addView(titulo,new LinearLayout.LayoutParams(0,-2,1));
@@ -31,7 +58,7 @@ public class MainActivity extends Activity {
     nav.addView(navBtn("🏠\nInicio","inicio")); nav.addView(navBtn("🧾\nHistorial","historial"));
     Button mas=boton("＋ Registrar",VERDE); mas.setOnClickListener(v->formulario(null));
     nav.addView(mas,new LinearLayout.LayoutParams(0,dp(56),1.2f));
-    nav.addView(navBtn("📊\nAnálisis","analisis"));
+    nav.addView(navBtn("📊\nAnálisis","analisis")); nav.addView(navBtn("⚙️\nAjustes","ajustes"));
     raiz.addView(nav); setContentView(raiz); mostrar();
   }
   int dp(int v){ return (int)(v*getResources().getDisplayMetrics().density); }
@@ -53,7 +80,8 @@ public class MainActivity extends Activity {
   String hoy(){ return new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date()); }
 
   void mostrar(){ contenido.removeAllViews();
-    if(pantalla.equals("inicio")) inicio(); else if(pantalla.equals("historial")) historial(); else analisis();
+    if(pantalla.equals("inicio")) inicio(); else if(pantalla.equals("historial")) historial();
+    else if(pantalla.equals("ajustes")) ajustes(); else analisis();
   }
   void bloqueBalance(String etiqueta,List<Object[]> ms){
     long[] t=totales(ms); LinearLayout c=tarjeta();
@@ -134,6 +162,280 @@ public class MainActivity extends Activity {
       .append(Calculos.csvEscape((String)m[3])).append(',').append(Calculos.csvEscape((String)m[4])).append(',')
       .append(String.format(Locale.US,"%.2f",(long)m[2]/100.0)).append('\n');
     Intent i=new Intent(Intent.ACTION_SEND); i.setType("text/csv"); i.putExtra(Intent.EXTRA_SUBJECT,"gastos-diarios.csv"); i.putExtra(Intent.EXTRA_TEXT,sb.toString());
-    startActivity(Intent.createChooser(i,"Exportar CSV"));
+    omitirBloqueo=true; startActivity(Intent.createChooser(i,"Exportar CSV"));
   }
+
+  // ---------- Ajustes ----------
+  Switch interruptor(String etiqueta,boolean valor,java.util.function.Consumer<Boolean> alCambiar){
+    LinearLayout h=new LinearLayout(this); h.setGravity(Gravity.CENTER_VERTICAL);
+    TextView t=texto(etiqueta,16,TEXTO,false); h.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+    Switch sw=new Switch(this); sw.setChecked(valor);
+    sw.setOnCheckedChangeListener((v,checked)->alCambiar.accept(checked));
+    h.addView(sw); return sw;
+  }
+  void ajustes(){
+    contenido.addView(texto("⚙️ Configuración",20,TEXTO,true));
+    LinearLayout seg=tarjeta(); seg.addView(texto("🔐 Seguridad",17,TEXTO,true));
+    boolean tienePin=prefs.contains("pin_hash");
+    seg.addView(texto(tienePin?"PIN configurado. Al abrir se pedirá huella (si el equipo la tiene) o tu PIN."
+                                :"Sin PIN todavía. Configura un PIN para poder activar el bloqueo.",14,GRIS,false));
+    LinearLayout filaSeg=new LinearLayout(this);
+    interruptorEn(filaSeg,"Bloqueo con huella / PIN al abrir",bloqueoActivo(),checked->{
+      if(checked&&!prefs.contains("pin_hash")){
+        Toast.makeText(this,"Primero configura un PIN",Toast.LENGTH_LONG).show(); mostrar(); return;
+      }
+      prefs.edit().putBoolean("bloqueo",checked).apply();
+      if(checked) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+      else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+      Toast.makeText(this,checked?"Bloqueo activado 🔐":"Bloqueo desactivado",Toast.LENGTH_SHORT).show();
+    });
+    seg.addView(filaSeg);
+    Button btnPin=boton(tienePin?"Cambiar PIN":"Configurar PIN",AZUL);
+    btnPin.setOnClickListener(v->dialogoPin()); seg.addView(btnPin);
+    contenido.addView(seg);
+
+    LinearLayout act=tarjeta(); act.addView(texto("⬆️ Actualizaciones",17,TEXTO,true));
+    act.addView(texto("Versión instalada: "+VERSION,15,TEXTO,false));
+    String ultimo=prefs.getString("ultimo_chequeo","");
+    act.addView(texto(ultimo.isEmpty()?"Sin revisión todavía.":"Última revisión: "+ultimo,14,GRIS,false));
+    LinearLayout filaAct=new LinearLayout(this);
+    interruptorEn(filaAct,"Buscar actualización automáticamente al abrir",
+      prefs.getBoolean("auto_actualizar",true),
+      checked->prefs.edit().putBoolean("auto_actualizar",checked).apply());
+    act.addView(filaAct);
+    Button btnBuscar=boton("Buscar actualización ahora",VERDE);
+    btnBuscar.setOnClickListener(v->buscarActualizacion(true)); act.addView(btnBuscar);
+    act.addView(texto("Se revisa GitHub Releases (josue5793/control-gastos-diarios). "
+      +"Si el repositorio es privado, GitHub no permite descargar sin sesión: "
+      +"para que funcione solo, el repo debe ser público o debe existir un canal público de descarga.",13,GRIS,false));
+    contenido.addView(act);
+
+    LinearLayout datos=tarjeta(); datos.addView(texto("🗂️ Datos",17,TEXTO,true));
+    datos.addView(texto("Movimientos guardados: "+leer("",null).size()+" · Datos locales en este teléfono, sin cuenta ni servidor.",14,GRIS,false));
+    Button btnCsv=boton("Exportar CSV",AZUL); btnCsv.setOnClickListener(v->exportar()); datos.addView(btnCsv);
+    contenido.addView(datos);
+    contenido.addView(texto("Gastos Diarios v"+VERSION,13,GRIS,false));
+  }
+  void interruptorEn(LinearLayout padre,String etiqueta,boolean valor,java.util.function.Consumer<Boolean> alCambiar){
+    padre.setGravity(Gravity.CENTER_VERTICAL); padre.setPadding(0,dp(10),0,dp(10));
+    padre.addView(texto(etiqueta,16,TEXTO,false),new LinearLayout.LayoutParams(0,-2,1));
+    Switch sw=new Switch(this); sw.setChecked(valor);
+    sw.setOnCheckedChangeListener((v,checked)->alCambiar.accept(checked));
+    padre.addView(sw);
+  }
+  void dialogoPin(){
+    LinearLayout f=new LinearLayout(this); f.setOrientation(LinearLayout.VERTICAL); f.setPadding(dp(20),dp(10),dp(20),dp(4));
+    EditText p1=new EditText(this); p1.setHint("PIN nuevo (4 a 6 dígitos)"); p1.setInputType(18);
+    EditText p2=new EditText(this); p2.setHint("Repite el PIN"); p2.setInputType(18);
+    f.addView(p1); f.addView(p2);
+    new AlertDialog.Builder(this).setTitle("PIN de la app").setView(f)
+      .setPositiveButton("Guardar",(x,w)->{
+        String a=p1.getText().toString().trim(), b=p2.getText().toString().trim();
+        if(!Seguridad.pinValido(a)){ Toast.makeText(this,"PIN de 4 a 6 dígitos",Toast.LENGTH_LONG).show(); return; }
+        if(!a.equals(b)){ Toast.makeText(this,"Los PIN no coinciden",Toast.LENGTH_LONG).show(); return; }
+        String sal=Seguridad.nuevaSal();
+        prefs.edit().putString("pin_sal",sal).putString("pin_hash",Seguridad.hashPin(a,sal)).apply();
+        Toast.makeText(this,"PIN guardado ✅",Toast.LENGTH_SHORT).show(); mostrar();
+      }).setNegativeButton("Cancelar",null).show();
+  }
+
+  // ---------- Bloqueo ----------
+  void mostrarBloqueo(){
+    interfazCreada=false;
+    LinearLayout raiz=new LinearLayout(this); raiz.setOrientation(LinearLayout.VERTICAL);
+    raiz.setGravity(Gravity.CENTER); raiz.setBackgroundColor(0xFFF4F8FF); raiz.setPadding(dp(32),dp(32),dp(32),dp(32));
+    raiz.addView(texto("🔐",56,TEXTO,false));
+    raiz.addView(texto("Gastos Diarios",26,TEXTO,true));
+    raiz.addView(texto("Desbloquea con tu huella o tu PIN",15,GRIS,false));
+    EditText pin=new EditText(this); pin.setHint("PIN"); pin.setInputType(18); pin.setGravity(Gravity.CENTER);
+    raiz.addView(pin,new LinearLayout.LayoutParams(-1,-2));
+    Button entrar=boton("Entrar con PIN",AZUL);
+    entrar.setOnClickListener(v->{
+      if(Seguridad.pinCorrecto(pin.getText().toString().trim(),
+          prefs.getString("pin_sal",null),prefs.getString("pin_hash",null))) desbloquear();
+      else Toast.makeText(this,"PIN incorrecto",Toast.LENGTH_LONG).show();
+    });
+    raiz.addView(entrar,new LinearLayout.LayoutParams(-1,dp(52)));
+    Button huella=boton("Usar huella / bloqueo del equipo",VERDE);
+    huella.setOnClickListener(v->autenticarBiometria());
+    raiz.addView(huella,new LinearLayout.LayoutParams(-1,dp(52)));
+    setContentView(raiz);
+    autenticarBiometria();
+  }
+  void desbloquear(){ desbloqueado=true; crearInterfaz(); buscarActualizacion(false); }
+  void autenticarBiometria(){
+    if(Build.VERSION.SDK_INT<28){ return; }
+    try{
+      BiometricManager bm=(BiometricManager)getSystemService(BIOMETRIC_SERVICE);
+      int puede=Build.VERSION.SDK_INT>=30
+        ? bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG|BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+        : bm.canAuthenticate();
+      if(puede!=BiometricManager.BIOMETRIC_SUCCESS) return;
+      BiometricPrompt.Builder b=new BiometricPrompt.Builder(this)
+        .setTitle("Gastos Diarios").setSubtitle("Confirma que eres tú");
+      if(Build.VERSION.SDK_INT>=30)
+        b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG|BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+      else b.setNegativeButton("Usar PIN",getMainExecutor(),(d,w)->{});
+      autenticando=true;
+      b.build().authenticate(new CancellationSignal(),getMainExecutor(),
+        new BiometricPrompt.AuthenticationCallback(){
+          public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r){ autenticando=false; desbloquear(); }
+          public void onAuthenticationError(int codigo,CharSequence msg){ autenticando=false; }
+          public void onAuthenticationFailed(){ }
+        });
+    }catch(Exception e){ autenticando=false; }
+  }
+
+  // ---------- Actualizador (GitHub Releases) ----------
+  void buscarActualizacion(boolean manual){
+    if(!manual&&!prefs.getBoolean("auto_actualizar",true)) return;
+    long ahora=System.currentTimeMillis();
+    if(!manual&&ahora-prefs.getLong("ultimo_chequeo_ms",0)<24L*3600*1000) return;
+    ProgressDialog progreso=null;
+    if(manual){ progreso=new ProgressDialog(this); progreso.setMessage("Buscando actualización…"); progreso.setCancelable(false); progreso.show(); }
+    final ProgressDialog pd=progreso;
+    new Thread(()->{
+      String error=null; String tag=null,urlApk=null,notas="";
+      try{
+        HttpURLConnection c=(HttpURLConnection)new URL(URL_RELEASES).openConnection();
+        c.setConnectTimeout(10000); c.setReadTimeout(15000);
+        c.setRequestProperty("Accept","application/vnd.github+json");
+        c.setRequestProperty("User-Agent","GastosDiarios/"+VERSION);
+        int codigo=c.getResponseCode();
+        if(codigo==404) error="GitHub respondió 404: el repositorio es privado y no se puede descargar sin sesión. Hazlo público o usa un canal público.";
+        else if(codigo!=200) error="GitHub respondió "+codigo;
+        else{
+          String cuerpo=leerTodo(c.getInputStream());
+          JSONObject rel=new JSONObject(cuerpo);
+          tag=rel.optString("tag_name",""); notas=rel.optString("body","");
+          JSONArray assets=rel.optJSONArray("assets");
+          if(assets!=null) for(int i=0;i<assets.length();i++){
+            JSONObject a=assets.getJSONObject(i);
+            if(a.optString("name","").toLowerCase().endsWith(".apk")) urlApk=a.optString("browser_download_url","");
+          }
+          if(urlApk==null||urlApk.isEmpty()) error="La release "+tag+" no trae APK adjunto.";
+        }
+      }catch(Exception e){ error="Sin conexión o error de red: "+e.getMessage(); }
+      final String eF=error,tagF=tag,urlF=urlApk,notasF=notas;
+      runOnUiThread(()->{
+        if(pd!=null) pd.dismiss();
+        prefs.edit().putLong("ultimo_chequeo_ms",System.currentTimeMillis())
+          .putString("ultimo_chequeo",new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.US).format(new Date())).apply();
+        if(eF!=null){ if(manual) dialogo("Actualización",eF); if(pantalla.equals("ajustes")) mostrar(); return; }
+        if(VersionUtil.esMasNueva(tagF,VERSION)){
+          String textoNotas=notasF.length()>400?notasF.substring(0,400)+"…":notasF;
+          new AlertDialog.Builder(this).setTitle("Nueva versión "+tagF)
+            .setMessage("Tienes la "+VERSION+".\n\n"+textoNotas)
+            .setPositiveButton("Descargar e instalar",(x,w)->descargarEInstalar(urlF))
+            .setNegativeButton("Después",null).show();
+        }else if(manual) dialogo("Actualización","Ya tienes la última versión ("+VERSION+").");
+        if(pantalla.equals("ajustes")) mostrar();
+      });
+    }).start();
+  }
+  String leerTodo(InputStream in) throws Exception{
+    ByteArrayOutputStream out=new ByteArrayOutputStream(); byte[] buf=new byte[8192]; int n;
+    while((n=in.read(buf))>0) out.write(buf,0,n);
+    return new String(out.toByteArray(),StandardCharsets.UTF_8);
+  }
+  void dialogo(String titulo,String mensaje){
+    new AlertDialog.Builder(this).setTitle(titulo).setMessage(mensaje).setPositiveButton("OK",null).show();
+  }
+  void descargarEInstalar(String url){
+    if(Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){
+      omitirBloqueo=true;
+      Toast.makeText(this,"Permite instalar apps desde Gastos Diarios y vuelve a intentarlo",Toast.LENGTH_LONG).show();
+      startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+        Uri.parse("package:"+getPackageName())));
+      return;
+    }
+    ProgressDialog pd=new ProgressDialog(this); pd.setMessage("Descargando actualización…");
+    pd.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL); pd.setCancelable(false); pd.show();
+    new Thread(()->{
+      String error=null; File destino=new File(getCacheDir(),"gastos-actualizacion.apk");
+      try{
+        HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+        c.setConnectTimeout(15000); c.setReadTimeout(30000);
+        c.setRequestProperty("User-Agent","GastosDiarios/"+VERSION);
+        int total=c.getContentLength();
+        try(InputStream in=c.getInputStream(); FileOutputStream out=new FileOutputStream(destino)){
+          byte[] buf=new byte[16384]; int n; long leido=0;
+          while((n=in.read(buf))>0){ out.write(buf,0,n); leido+=n;
+            final int pct=total>0?(int)(leido*100/total):0;
+            runOnUiThread(()->pd.setProgress(pct));
+          }
+        }
+        error=verificarApk(destino);
+      }catch(Exception e){ error="No se pudo descargar: "+e.getMessage(); }
+      final String eF=error;
+      runOnUiThread(()->{ pd.dismiss();
+        if(eF!=null) dialogo("Actualización",eF); else instalar(destino); });
+    }).start();
+  }
+  String verificarApk(File apk){
+    try{
+      PackageManager pm=getPackageManager();
+      int flags=Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
+      PackageInfo nuevo=pm.getPackageArchiveInfo(apk.getAbsolutePath(),flags);
+      if(nuevo==null) return "El archivo descargado no es un APK válido.";
+      if(!getPackageName().equals(nuevo.packageName)) return "El APK es de otra app ("+nuevo.packageName+"). No se instala.";
+      long codigoNuevo=Build.VERSION.SDK_INT>=28?nuevo.getLongVersionCode():nuevo.versionCode;
+      if(codigoNuevo<=VERSION_CODE) return "El APK no es más nuevo que la versión instalada.";
+      PackageInfo actual=pm.getPackageInfo(getPackageName(),flags);
+      java.util.Set<String> firmasActuales=firmas(actual), firmasNuevas=firmas(nuevo);
+      if(firmasActuales.isEmpty()||!firmasActuales.equals(firmasNuevas))
+        return "La firma del APK no coincide con la instalada. No se instala por seguridad.";
+      return null;
+    }catch(Exception e){ return "No se pudo verificar el APK: "+e.getMessage(); }
+  }
+  java.util.Set<String> firmas(PackageInfo pi){
+    java.util.Set<String> r=new HashSet<>();
+    try{
+      Signature[] sigs=null;
+      if(Build.VERSION.SDK_INT>=28&&pi.signingInfo!=null) sigs=pi.signingInfo.getApkContentsSigners();
+      else sigs=pi.signatures;
+      if(sigs!=null) for(Signature s:sigs){
+        byte[] d=java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray());
+        StringBuilder sb=new StringBuilder(); for(byte x:d) sb.append(String.format("%02x",x));
+        r.add(sb.toString());
+      }
+    }catch(Exception e){}
+    return r;
+  }
+  void instalar(File apk){
+    try{
+      PackageInstaller instalador=getPackageManager().getPackageInstaller();
+      PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(
+        PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+      params.setAppPackageName(getPackageName());
+      int sesionId=instalador.createSession(params);
+      PackageInstaller.Session sesion=instalador.openSession(sesionId);
+      try(OutputStream out=sesion.openWrite("gastos.apk",0,apk.length());
+          InputStream in=new FileInputStream(apk)){
+        byte[] buf=new byte[16384]; int n;
+        while((n=in.read(buf))>0) out.write(buf,0,n);
+        sesion.fsync(out);
+      }
+      Intent resultado=new Intent(this,MainActivity.class);
+      resultado.setAction("com.josue.gastos.INSTALACION");
+      int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0);
+      PendingIntent pi=PendingIntent.getActivity(this,sesionId,resultado,flags);
+      omitirBloqueo=true;
+      sesion.commit(pi.getIntentSender()); sesion.close();
+    }catch(Exception e){ dialogo("Actualización","No se pudo iniciar la instalación: "+e.getMessage()); }
+  }
+  void manejarResultadoInstalacion(Intent i){
+    if(i==null||!"com.josue.gastos.INSTALACION".equals(i.getAction())) return;
+    int estado=i.getIntExtra(PackageInstaller.EXTRA_STATUS,-999);
+    if(estado==PackageInstaller.STATUS_PENDING_USER_ACTION){
+      Intent confirmacion=i.getParcelableExtra(Intent.EXTRA_INTENT);
+      if(confirmacion!=null){ omitirBloqueo=true; startActivity(confirmacion); }
+    }else if(estado==PackageInstaller.STATUS_SUCCESS){
+      Toast.makeText(this,"Actualizado ✅",Toast.LENGTH_LONG).show();
+    }else if(estado!=-999){
+      String msg=i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+      dialogo("Actualización","La instalación no se completó"+(msg==null?"":": "+msg));
+    }
+  }
+
 }
