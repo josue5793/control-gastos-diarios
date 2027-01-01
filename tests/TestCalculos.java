@@ -1,12 +1,45 @@
 import com.josue.gastos.*; import java.util.*;
-public class TestCalculos{ public static void main(String[] a){
- assert Calculos.balance(Arrays.asList(new long[]{1,10000},new long[]{0,2500}))==7500;
- assert Calculos.dinero(7500).equals("$75.00"); assert Calculos.dinero(-123).equals("-$1.23");
- assert Calculos.parsearMonto("150.50")==15050; assert Calculos.csvEscape("a\"b").equals("\"a\"\"b\"");
- assert VersionUtil.esMasNueva("v1.2","1.1");
- assert !VersionUtil.esMasNueva("v1.1","1.1");
- assert VersionUtil.comparar("1.10","1.9")>0;
- assert Seguridad.pinValido("1234")&&!Seguridad.pinValido("123")&&!Seguridad.pinValido("12a4");
- String sal=Seguridad.nuevaSal(); String h=Seguridad.hashPin("1234",sal);
- assert Seguridad.pinCorrecto("1234",sal,h)&&!Seguridad.pinCorrecto("9999",sal,h);
- System.out.println("TESTS_OK 10/10"); } }
+public class TestCalculos{
+  static int n=0;
+  static void eq(long esperado,long real){ n++; if(esperado!=real) throw new AssertionError("esperado "+esperado+" real "+real); }
+  static void eq(String esperado,String real){ n++; if(!esperado.equals(real)) throw new AssertionError("esperado "+esperado+" real "+real); }
+  static void ok(boolean b){ n++; if(!b) throw new AssertionError("se esperaba verdadero"); }
+  static void rechaza(String monto){ n++;
+    try{ Calculos.parsearMonto(monto); throw new AssertionError("debió rechazar: "+monto); }
+    catch(IllegalArgumentException esperado){} }
+  public static void main(String[] a){
+    eq(7500,Calculos.balance(Arrays.asList(new long[]{1,10000},new long[]{0,2500})));
+    // Formato con separador de miles
+    eq("$75.00",Calculos.dinero(7500));
+    eq("-$1.23",Calculos.dinero(-123));
+    eq("$1,234.50",Calculos.dinero(123450));
+    eq("-$1,234.50",Calculos.dinero(-123450));
+    eq("$1,000,000.00",Calculos.dinero(100000000L));
+    eq("$0.00",Calculos.dinero(0));
+    // Parseo: coma de miles, coma decimal, punto decimal, símbolo $
+    eq(150000,Calculos.parsearMonto("1,500"));
+    eq(15050,Calculos.parsearMonto("150,50"));
+    eq(15050,Calculos.parsearMonto("150.50"));
+    eq(123450,Calculos.parsearMonto("$1,234.50"));
+    eq(150050,Calculos.parsearMonto("1.500,50"));
+    eq(15000,Calculos.parsearMonto("150"));
+    eq(15050,Calculos.parsearMonto("150,5"));
+    // Ambiguos/inválidos: se rechazan, nunca se adivinan
+    rechaza("150.500"); rechaza("1,23,456"); rechaza("1.2.3");
+    rechaza(""); rechaza("abc"); rechaza("0"); rechaza("-50"); rechaza("12,3456");
+    eq("\"a\"\"b\"",Calculos.csvEscape("a\"b"));
+    ok(VersionUtil.esMasNueva("v1.3","1.2"));
+    ok(!VersionUtil.esMasNueva("v1.2","1.2"));
+    ok(VersionUtil.comparar("1.10","1.9")>0);
+    ok(Seguridad.pinValido("1234")&&!Seguridad.pinValido("123")&&!Seguridad.pinValido("12a4"));
+    String sal=Seguridad.nuevaSal(); String h=Seguridad.hashPin("1234",sal);
+    ok(Seguridad.pinCorrecto("1234",sal,h)&&!Seguridad.pinCorrecto("9999",sal,h));
+    // Backoff PIN
+    eq(0,Seguridad.esperaPinSegundos(0));
+    eq(0,Seguridad.esperaPinSegundos(2));
+    eq(30,Seguridad.esperaPinSegundos(3));
+    eq(60,Seguridad.esperaPinSegundos(4));
+    ok(Seguridad.esperaPinSegundos(10)>=Seguridad.esperaPinSegundos(5));
+    System.out.println("TESTS_OK "+n+"/"+n);
+  }
+}

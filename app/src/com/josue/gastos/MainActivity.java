@@ -24,7 +24,8 @@ public class MainActivity extends Activity {
   SQLiteDatabase db; LinearLayout contenido; TextView titulo;
   String pantalla="inicio";
   SharedPreferences prefs; boolean desbloqueado=false, autenticando=false, omitirBloqueo=false, interfazCreada=false;
-  static final String VERSION="1.2"; static final int VERSION_CODE=3;
+  // Generado por compilar.sh desde version.properties (única fuente).
+  static final String VERSION=Version.VERSION; static final int VERSION_CODE=Version.VERSION_CODE;
   static final String URL_RELEASES="https://api.github.com/repos/josue5793/control-gastos-diarios/releases/latest";
   static final String[] CATS={"Comida","Transporte","Casa","Salud","Escuela","Trabajo","Ventas","Sueldo","Otro"};
   static final int AZUL=0xFF2E6BC4, VERDE=0xFF1E9E6A, ROJO=0xFFE05252, TEXTO=0xFF16324F, GRIS=0xFF5B7186;
@@ -78,6 +79,25 @@ public class MainActivity extends Activity {
   }
   long[] totales(List<Object[]> ms){ long ing=0,egr=0; for(Object[] m:ms){ if((int)m[1]==1)ing+=(long)m[2]; else egr+=(long)m[2]; } return new long[]{ing,egr,ing-egr}; }
   String hoy(){ return new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date()); }
+  /** Fecha ISO estricta AAAA-MM-DD y real (2027-02-30 no pasa). */
+  boolean fechaIsoValida(String f){
+    if(f==null||!f.matches("\\d{4}-\\d{2}-\\d{2}")) return false;
+    SimpleDateFormat sdf=new SimpleDateFormat("yyyy-MM-dd",Locale.US); sdf.setLenient(false);
+    try{ return sdf.format(sdf.parse(f)).equals(f); }catch(Exception e){ return false; }
+  }
+  /** Selector de fecha: arranca en la fecha actual del campo (hoy o la del movimiento al editar). */
+  void elegirFecha(EditText campo){
+    Calendar cal=Calendar.getInstance();
+    String actual=campo.getText().toString().trim();
+    if(fechaIsoValida(actual)){
+      cal.set(Integer.parseInt(actual.substring(0,4)),
+              Integer.parseInt(actual.substring(5,7))-1,
+              Integer.parseInt(actual.substring(8,10)));
+    }
+    new DatePickerDialog(this,(vista,anio,mes,dia)->
+      campo.setText(String.format(Locale.US,"%04d-%02d-%02d",anio,mes+1,dia)),
+      cal.get(Calendar.YEAR),cal.get(Calendar.MONTH),cal.get(Calendar.DAY_OF_MONTH)).show();
+  }
 
   void mostrar(){ contenido.removeAllViews();
     if(pantalla.equals("inicio")) inicio(); else if(pantalla.equals("historial")) historial();
@@ -172,6 +192,8 @@ public class MainActivity extends Activity {
     Spinner cat=new Spinner(this); cat.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,CATS));
     EditText nota=new EditText(this); nota.setHint("Nota (opcional)");
     EditText fecha=new EditText(this); fecha.setText(hoy()); fecha.setHint("Fecha AAAA-MM-DD");
+    fecha.setFocusable(false); fecha.setClickable(true);
+    fecha.setOnClickListener(v->elegirFecha(fecha));
     if(tipoPreset>=0) tipo.setSelection(tipoPreset);
     if(m!=null){ tipo.setSelection((int)m[1]); monto.setText(String.format(Locale.US,"%.2f",(long)m[2]/100.0));
       cat.setSelection(Arrays.asList(CATS).indexOf(m[3])); nota.setText((String)m[4]); fecha.setText((String)m[5]); }
@@ -186,11 +208,13 @@ public class MainActivity extends Activity {
     AlertDialog.Builder d=new AlertDialog.Builder(this).setTitle(m==null?"Registrar movimiento":"Editar movimiento").setView(f)
       .setPositiveButton("Guardar",(x,w)->{
         try{ long cent=Calculos.parsearMonto(monto.getText().toString());
+          String fechaIso=fecha.getText().toString().trim();
+          if(!fechaIsoValida(fechaIso)) throw new IllegalArgumentException("Fecha inválida, usa AAAA-MM-DD");
           ContentValues v=new ContentValues(); v.put("tipo",tipo.getSelectedItemPosition()); v.put("monto",cent);
-          v.put("categoria",(String)cat.getSelectedItem()); v.put("nota",nota.getText().toString().trim()); v.put("fecha",fecha.getText().toString().trim());
+          v.put("categoria",(String)cat.getSelectedItem()); v.put("nota",nota.getText().toString().trim()); v.put("fecha",fechaIso);
           if(m==null) db.insert("movimientos",null,v); else db.update("movimientos",v,"id=?",new String[]{""+m[0]});
           mostrar(); Toast.makeText(this,"Guardado ✅",Toast.LENGTH_SHORT).show();
-        }catch(Exception e){ Toast.makeText(this,"Revisa el monto",Toast.LENGTH_LONG).show(); }
+        }catch(Exception e){ Toast.makeText(this,e.getMessage()==null?"Revisa los datos":e.getMessage(),Toast.LENGTH_LONG).show(); }
       }).setNegativeButton("Cancelar",null);
     if(m!=null) d.setNeutralButton("Borrar",(x,w)->{ db.delete("movimientos","id=?",new String[]{""+m[0]}); mostrar(); });
     d.show();
@@ -271,7 +295,8 @@ public class MainActivity extends Activity {
         if(!Seguridad.pinValido(a)){ Toast.makeText(this,"PIN de 4 a 6 dígitos",Toast.LENGTH_LONG).show(); return; }
         if(!a.equals(b)){ Toast.makeText(this,"Los PIN no coinciden",Toast.LENGTH_LONG).show(); return; }
         String sal=Seguridad.nuevaSal();
-        prefs.edit().putString("pin_sal",sal).putString("pin_hash",Seguridad.hashPin(a,sal)).apply();
+        prefs.edit().putString("pin_sal",sal).putString("pin_hash",Seguridad.hashPin(a,sal))
+          .remove("pin_intentos").remove("pin_bloqueo_hasta_ms").apply();
         Toast.makeText(this,"PIN guardado ✅",Toast.LENGTH_SHORT).show(); mostrar();
       }).setNegativeButton("Cancelar",null).show();
   }
@@ -288,9 +313,24 @@ public class MainActivity extends Activity {
     raiz.addView(pin,new LinearLayout.LayoutParams(-1,-2));
     Button entrar=boton("Entrar con PIN",AZUL);
     entrar.setOnClickListener(v->{
+      long esperaMs=prefs.getLong("pin_bloqueo_hasta_ms",0)-System.currentTimeMillis();
+      if(esperaMs>0){
+        Toast.makeText(this,"Demasiados intentos. Espera "+((esperaMs+999)/1000)+" s o usa tu huella",Toast.LENGTH_LONG).show();
+        return;
+      }
       if(Seguridad.pinCorrecto(pin.getText().toString().trim(),
-          prefs.getString("pin_sal",null),prefs.getString("pin_hash",null))) desbloquear();
-      else Toast.makeText(this,"PIN incorrecto",Toast.LENGTH_LONG).show();
+          prefs.getString("pin_sal",null),prefs.getString("pin_hash",null))){
+        prefs.edit().remove("pin_intentos").remove("pin_bloqueo_hasta_ms").apply();
+        desbloquear();
+      } else {
+        int intentos=prefs.getInt("pin_intentos",0)+1;
+        long esperaSeg=Seguridad.esperaPinSegundos(intentos);
+        prefs.edit().putInt("pin_intentos",intentos)
+          .putLong("pin_bloqueo_hasta_ms",System.currentTimeMillis()+esperaSeg*1000L).apply();
+        Toast.makeText(this,esperaSeg>0
+          ?"PIN incorrecto. Espera "+esperaSeg+" s para reintentar"
+          :"PIN incorrecto",Toast.LENGTH_LONG).show();
+      }
     });
     raiz.addView(entrar,new LinearLayout.LayoutParams(-1,dp(52)));
     Button huella=boton("Usar huella / bloqueo del equipo",VERDE);
@@ -316,7 +356,8 @@ public class MainActivity extends Activity {
       autenticando=true;
       b.build().authenticate(new CancellationSignal(),getMainExecutor(),
         new BiometricPrompt.AuthenticationCallback(){
-          public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r){ autenticando=false; desbloquear(); }
+          public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r){ autenticando=false;
+            prefs.edit().remove("pin_intentos").remove("pin_bloqueo_hasta_ms").apply(); desbloquear(); }
           public void onAuthenticationError(int codigo,CharSequence msg){ autenticando=false; }
           public void onAuthenticationFailed(){ }
         });

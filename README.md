@@ -18,7 +18,7 @@ App Android simple (tema claro, iconos visuales) para registrar ingresos y egres
 
 ## Compilar
 `./compilar.sh` (JDK 17 + Android build-tools 34 en ~/workspace/android-tools). La llave vive en `privado/` local, nunca en el repo.
-Tests: `tests/TestCalculos.java` (10/10).
+Tests: `tests/TestCalculos.java` (los ejecuta `compilar.sh`).
 
 ## v1.2 (1 ene 2027) — Visual
 - 💳 Inicio tipo **tarjeta bancaria clara** con balance del mes grande, ingresos/egresos y balance de hoy.
@@ -29,3 +29,12 @@ Tests: `tests/TestCalculos.java` (10/10).
 - Flujo: huella/PIN → balance → registro rápido → historial/análisis → ajustes.
 - Repositorio público (solo código) para que el actualizador descargue solo.
 - Misma llave de firma: instala encima de 1.0/1.1 conservando datos.
+
+## v1.3 (1 ene 2027) — Montos, fecha y seguridad práctica
+- 💵 **Montos sin ambigüedad**: `150,50` es ciento cincuenta con cincuenta (antes se volvía 15050); `1,500` sigue siendo mil quinientos y `$1,234.50` se acepta. Formatos ambiguos se rechazan con aviso, nunca se adivinan. Cálculo interno en centavos (`long`).
+- 🔢 **Separador de miles** en toda la app: `$1,234.50` / `-$1,234.50`.
+- 📅 **Selector de fecha** (DatePicker) al registrar/editar, con validación ISO `AAAA-MM-DD` antes de guardar: ya no hay movimientos que desaparezcan por fecha mal escrita.
+- 🔐 **Backoff de PIN**: tras 2 intentos fallidos, espera creciente (30 s → 15 min), persistida en el equipo; cerrar la app no la reinicia. La huella sigue disponible.
+- 🛡️ **Respaldo**: `allowBackup` explícito con reglas que excluyen `gastos.db` y `ajustes.xml` (PIN) del respaldo en la nube y de la transferencia entre equipos.
+- 🏷️ **Versión única**: `version.properties` manda; `compilar.sh` sincroniza manifiesto, constantes y nombre del APK, corre los tests y verifica firma + SHA-256.
+- Misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.2 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones.

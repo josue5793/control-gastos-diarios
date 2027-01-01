@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ (dataExtractionRules): ni respaldo en la nube ni
+     transferencia directa entre equipos incluyen movimientos ni PIN. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="gastos.db"/>
+        <exclude domain="database" path="gastos.db-journal"/>
+        <exclude domain="database" path="gastos.db-wal"/>
+        <exclude domain="database" path="gastos.db-shm"/>
+        <exclude domain="sharedpref" path="ajustes.xml"/>
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="gastos.db"/>
+        <exclude domain="database" path="gastos.db-journal"/>
+        <exclude domain="database" path="gastos.db-wal"/>
+        <exclude domain="database" path="gastos.db-shm"/>
+        <exclude domain="sharedpref" path="ajustes.xml"/>
+    </device-transfer>
+</data-extraction-rules>

@@ -1,10 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.josue.gastos" android:versionCode="3" android:versionName="1.2">
+<!-- Plantilla: @VERSION@ y @VERSION_CODE@ los sustituye compilar.sh
+     desde version.properties (única fuente). No editar la versión aquí. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.josue.gastos" android:versionCode="@VERSION_CODE@" android:versionName="@VERSION@">
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
   <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
-  <application android:label="Gastos Diarios" android:icon="@mipmap/ic_launcher" android:theme="@style/Tema" android:allowBackup="true">
+  <!-- allowBackup explícito: respaldo permitido SOLO fuera de los datos
+       sensibles. backup_rules.xml / data_extraction_rules.xml excluyen
+       gastos.db (movimientos) y ajustes.xml (PIN/backoff): nunca salen
+       en respaldo en la nube ni transferencia entre equipos. -->
+  <application android:label="Gastos Diarios" android:icon="@mipmap/ic_launcher" android:theme="@style/Tema"
+      android:allowBackup="true"
+      android:fullBackupContent="@xml/backup_rules"
+      android:dataExtractionRules="@xml/data_extraction_rules">
     <activity android:name=".MainActivity" android:exported="true">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>

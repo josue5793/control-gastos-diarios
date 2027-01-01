@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 y anteriores (fullBackupContent): los movimientos y el
+     PIN nunca entran al respaldo automático. -->
+<full-backup-content>
+    <exclude domain="database" path="gastos.db"/>
+    <exclude domain="database" path="gastos.db-journal"/>
+    <exclude domain="database" path="gastos.db-wal"/>
+    <exclude domain="database" path="gastos.db-shm"/>
+    <exclude domain="sharedpref" path="ajustes.xml"/>
+</full-backup-content>
