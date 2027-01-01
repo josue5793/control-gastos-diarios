@@ -40,6 +40,17 @@ public class TestCalculos{
     eq(30,Seguridad.esperaPinSegundos(3));
     eq(60,Seguridad.esperaPinSegundos(4));
     ok(Seguridad.esperaPinSegundos(10)>=Seguridad.esperaPinSegundos(5));
+    // Fecha visible dd/mm/aa <-> ISO interno
+    eq("01/01/27",Calculos.fechaVisible("2027-01-01"));
+    eq("31/12/26",Calculos.fechaVisible("2026-12-31"));
+    eq("2027-01-01",Calculos.fechaIsoDesdeVisible("01/01/27"));
+    eq("2028-02-29",Calculos.fechaIsoDesdeVisible("29/02/28"));
+    ok(Calculos.fechaIsoValida("2028-02-29")&&!Calculos.fechaIsoValida("2027-02-29"));
+    ok(!Calculos.fechaIsoValida("2027-02-30")&&!Calculos.fechaIsoValida("01/01/27"));
+    n++; try{ Calculos.fechaIsoDesdeVisible("30/02/27"); throw new AssertionError("debió rechazar 30/02/27"); }
+    catch(IllegalArgumentException esperado){}
+    n++; try{ Calculos.fechaIsoDesdeVisible("2027-01-01"); throw new AssertionError("debió rechazar ISO como visible"); }
+    catch(IllegalArgumentException esperado){}
     System.out.println("TESTS_OK "+n+"/"+n);
   }
 }

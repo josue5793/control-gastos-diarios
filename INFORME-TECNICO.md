@@ -1,8 +1,8 @@
-# Informe técnico — Control Gastos Diarios (v1.0–v1.4)
+# Informe técnico — Control Gastos Diarios (v1.0–v1.5)
 
-**Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 1.4 (versionCode 5) · **Paquete:** `com.josue.gastos`
+**Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 1.5 (versionCode 6) · **Paquete:** `com.josue.gastos`
 **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código)
-**Releases:** https://github.com/josue5793/control-gastos-diarios/releases · **Latest v1.4:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.4
+**Releases:** https://github.com/josue5793/control-gastos-diarios/releases · **Latest v1.5:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.5
 
 Informe elaborado leyendo el código fuente real, verificando los APK y
 re-ejecutando los tests. Sustituye como documento vigente al
@@ -23,15 +23,15 @@ consulta GitHub Releases. Propósito, filosofía y prioridades en
 
 | Dato | Valor |
 |---|---|
-| APK v1.4 | `gastos-diarios-1.4.apk`, 407,115 bytes (el icono en todas las densidades explica el salto desde ~37 KB) |
-| SHA-256 del APK v1.4 | `04e47eb4ea22f171d1c9a971780e0f7c6cceeee2c51dbcf06ddb3e1647db5f88` |
-| Certificado de firma (SHA-256) | `32a21b695368d6498d36c571f9e1b3629cccee6edb468bc951abfba1b70bbb92` (idéntico en v1.0–v1.4) |
+| APK v1.5 | `gastos-diarios-1.5.apk`, 411,211 bytes |
+| SHA-256 del APK v1.5 | `88c5a84615861eb118620ee59e4661f9f0a91e6dccd2a5bcc5247ba8e9e35a25` |
+| Certificado de firma (SHA-256) | `32a21b695368d6498d36c571f9e1b3629cccee6edb468bc951abfba1b70bbb92` (idéntico en v1.0–v1.5) |
 | Titular del certificado | CN=Josue Hernandez, O=Personal, C=MX (autofirmado) |
 | Android mínimo / objetivo / compilación | API 26 (Android 8.0) / API 34 / API 34 |
 | Lenguaje | Java 17, sin Kotlin, sin AndroidX, sin Gradle, sin dependencias |
 | Código propio | 683 líneas Java (4 clases) + 45 de tests + script de build e icono |
 | Permisos | 3: `INTERNET`, `REQUEST_INSTALL_PACKAGES`, `USE_BIOMETRIC` |
-| Tests | 33/33 (los ejecuta `compilar.sh`) |
+| Tests | 41/41 (los ejecuta `compilar.sh`) |
 | Animaciones | Ninguna (por decisión de Josué desde v1.2) |
 
 ### Historial completo
@@ -43,6 +43,7 @@ consulta GitHub Releases. Propósito, filosofía y prioridades en
 | v1.2 | 3 | 33,274 | `f3a0b1d7dd8fea9ab849ccf7b83be1612760bd21091ea0872efd6cf53fcb4617` | Visual: tarjeta bancaria, botones ingreso/egreso, colores, dona |
 | v1.3 | 4 | 37,519 | `79a06c9514ce015c32df460914553f0484b05b6f0bc39f4c9d8c2a09f95e32ad` | Montos, fecha, backoff PIN, respaldo sin datos, versión única |
 | v1.4 | 5 | 407,115 | `04e47eb4ea22f171d1c9a971780e0f7c6cceeee2c51dbcf06ddb3e1647db5f88` | Icono de Josué, todas las densidades + adaptativo |
+| v1.5 | 6 | 411,211 | `88c5a84615861eb118620ee59e4661f9f0a91e6dccd2a5bcc5247ba8e9e35a25` | Capturas permitidas/bloqueo opcional, contraste chips, fecha dd/mm/aa, novedades, LOGS |
 
 Las cinco comparten certificado de firma (verificado por digest en cada
 APK): cada versión instala encima de la anterior conservando datos.
@@ -202,7 +203,7 @@ ver PLAN.md).
 - **Re-bloqueo al salir**: `onStop()` bloquea y `onResume()` muestra la
   pantalla de bloqueo antes que cualquier dato, con excepciones controladas
   (`omitirBloqueo`) para CSV, permiso de instalación y actualización.
-- **`FLAG_SECURE`** con bloqueo activo: sin capturas ni contenido en Recientes.
+- **`FLAG_SECURE` solo opcional (v1.5)**: capturas permitidas por defecto; el interruptor «Bloquear capturas de pantalla» en Ajustes → Seguridad lo activa. El bloqueo huella/PIN ya no lo fuerza.
 
 ### 4.2 Firma e instalación encima
 
@@ -323,9 +324,31 @@ version.properties → manifiesto generado + Version.java + nombre del APK
 
 ---
 
+## 8.1 Novedades v1.5
+
+- **Capturas**: `bloquear_capturas` en SharedPreferences `ajustes`, `false` por
+  defecto; `aplicarCapturas()` añade/limpia `FLAG_SECURE` al crear la actividad
+  y al cambiar el interruptor en Ajustes → Seguridad.
+- **Contraste**: chips de categoría con fondo pastel (color mezclado 1:3 con
+  blanco), texto oscuro `TEXTO` en negrita, borde del color de la categoría
+  (3 dp + ✓ si está seleccionada); se repintan al tocar chip o cambiar el spinner.
+- **Fecha**: visible `dd/mm/aa` (formulario e historial), hoy por defecto,
+  selector `DatePickerDialog`; el campo guarda el ISO en su `tag` y SQLite/CSV
+  siguen en `AAAA-MM-DD`. Conversión y validación puras en `Calculos`
+  (`fechaVisible`, `fechaIsoDesdeVisible`, `fechaIsoValida`, con bisiestos).
+- **Actualizaciones**: la tarjeta muestra «Novedades de esta versión» (constante
+  `NOVEDADES`) además de versión instalada y última revisión (`dd/MM/yy HH:mm`).
+- **LOGS**: `files/logs.txt` local (excluido del respaldo), tope ~100 KB con
+  recorte de lo antiguo. Handler de errores no capturados (encadena el previo)
+  + registro de errores clave capturados (guardar movimiento, biometría,
+  buscar/descargar/verificar/instalar actualización) con fecha `dd/mm/aa`,
+  hora, versión, contexto y stack trace. Ajustes → LOGS: Ver (seleccionable),
+  Copiar (portapapeles), Enviar (share text/plain) y Borrar. Sin montos,
+  notas ni PIN en el log.
+
 ## 9. Tests y verificación
 
-- `tests/TestCalculos.java`: **33/33** desde v1.3 (antes 10/10), ejecutados
+- `tests/TestCalculos.java`: **41/41** en v1.5 (33/33 en v1.3/v1.4; +8 de fecha dd/mm/aa), ejecutados
   por `compilar.sh`. Cubren balance, formato con miles (positivo/negativo),
   parseo (`1,500`, `150,50`, `150.50`, `$1,234.50`, `-$1,234.50`) y rechazos
   ambiguos, escape CSV, comparación de versiones, PIN (validez, hash) y

@@ -89,5 +89,36 @@ public class Calculos {
     return sb.toString();
   }
 
+  /** Fecha ISO estricta AAAA-MM-DD y real (2027-02-30 no pasa). */
+  public static boolean fechaIsoValida(String f){
+    if(f==null||!f.matches("\\d{4}-\\d{2}-\\d{2}")) return false;
+    int anio=Integer.parseInt(f.substring(0,4));
+    int mes=Integer.parseInt(f.substring(5,7));
+    int dia=Integer.parseInt(f.substring(8,10));
+    return fechaReal(anio,mes,dia);
+  }
+  static boolean fechaReal(int anio,int mes,int dia){
+    if(mes<1||mes>12||dia<1) return false;
+    int[] dias={31,esBisiesto(anio)?29:28,31,30,31,30,31,31,30,31,30,31};
+    return dia<=dias[mes-1];
+  }
+  static boolean esBisiesto(int anio){ return anio%4==0&&(anio%100!=0||anio%400==0); }
+  /** ISO interno AAAA-MM-DD -> visible dd/mm/aa. Si no es válida, devuelve el texto tal cual. */
+  public static String fechaVisible(String iso){
+    if(!fechaIsoValida(iso)) return iso==null?"":iso;
+    return iso.substring(8,10)+"/"+iso.substring(5,7)+"/"+iso.substring(2,4);
+  }
+  /** Visible dd/mm/aa -> ISO interno AAAA-MM-DD (aa = 20aa). Lanza si no es fecha real. */
+  public static String fechaIsoDesdeVisible(String visible){
+    if(visible==null||!visible.trim().matches("\\d{2}/\\d{2}/\\d{2}"))
+      throw new IllegalArgumentException("Fecha inválida, usa dd/mm/aa");
+    String v=visible.trim();
+    int dia=Integer.parseInt(v.substring(0,2));
+    int mes=Integer.parseInt(v.substring(3,5));
+    int anio=2000+Integer.parseInt(v.substring(6,8));
+    if(!fechaReal(anio,mes,dia)) throw new IllegalArgumentException("Fecha inválida, usa dd/mm/aa");
+    return String.format("%04d-%02d-%02d",anio,mes,dia);
+  }
+
   public static String csvEscape(String s){ return "\""+s.replace("\"","\"\"")+"\""; }
 }

@@ -28,14 +28,21 @@ public class MainActivity extends Activity {
   static final String VERSION=Version.VERSION; static final int VERSION_CODE=Version.VERSION_CODE;
   static final String URL_RELEASES="https://api.github.com/repos/josue5793/control-gastos-diarios/releases/latest";
   static final String[] CATS={"Comida","Transporte","Casa","Salud","Escuela","Trabajo","Ventas","Sueldo","Otro"};
+  static final String NOVEDADES=
+    "• Capturas de pantalla permitidas por defecto; en Ajustes puedes bloquearlas.\n"+
+    "• Textos de las categorías con contraste legible al registrar.\n"+
+    "• Fecha visible dd/mm/aa (hoy por defecto); por dentro sigue ISO.\n"+
+    "• Resumen de novedades en la zona de actualizaciones.\n"+
+    "• LOGS de errores en Ajustes: ver, copiar y enviar.";
   static final int AZUL=0xFF2E6BC4, VERDE=0xFF1E9E6A, ROJO=0xFFE05252, TEXTO=0xFF16324F, GRIS=0xFF5B7186;
 
   protected void onCreate(Bundle b){ super.onCreate(b);
     prefs=getSharedPreferences("ajustes",MODE_PRIVATE);
+    instalarCapturaErrores(); aplicarCapturas();
     db=openOrCreateDatabase("gastos.db",MODE_PRIVATE,null);
     db.execSQL("CREATE TABLE IF NOT EXISTS movimientos(id INTEGER PRIMARY KEY AUTOINCREMENT,tipo INTEGER,monto INTEGER,categoria TEXT,nota TEXT,fecha TEXT)");
     manejarResultadoInstalacion(getIntent());
-    if(bloqueoActivo()){ getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); mostrarBloqueo(); }
+    if(bloqueoActivo()){ mostrarBloqueo(); }
     else { desbloqueado=true; crearInterfaz(); buscarActualizacion(false); }
   }
   protected void onNewIntent(Intent i){ super.onNewIntent(i); setIntent(i); manejarResultadoInstalacion(i); }
@@ -47,6 +54,78 @@ public class MainActivity extends Activity {
     if(bloqueoActivo()&&!desbloqueado&&!autenticando) mostrarBloqueo();
   }
   boolean bloqueoActivo(){ return prefs.getBoolean("bloqueo",false); }
+  /** Capturas permitidas por defecto; solo se bloquean si Josué lo activa en Ajustes. */
+  boolean capturasBloqueadas(){ return prefs.getBoolean("bloquear_capturas",false); }
+  void aplicarCapturas(){
+    if(capturasBloqueadas()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  }
+
+  // ---------- LOGS de errores (locales, copiar/enviar) ----------
+  File archivoLogs(){ return new File(getFilesDir(),"logs.txt"); }
+  void instalarCapturaErrores(){
+    Thread.UncaughtExceptionHandler previo=Thread.getDefaultUncaughtExceptionHandler();
+    Thread.setDefaultUncaughtExceptionHandler((hilo,error)->{
+      registrarError("error no capturado en hilo "+hilo.getName(),error);
+      if(previo!=null) previo.uncaughtException(hilo,error);
+    });
+  }
+  synchronized void registrarError(String contexto,Throwable error){
+    try{
+      StringBuilder sb=new StringBuilder();
+      sb.append('[').append(new SimpleDateFormat("dd/MM/yy HH:mm:ss",Locale.US).format(new Date()))
+        .append("] v").append(VERSION).append(" ERROR ").append(contexto);
+      if(error!=null){
+        sb.append(": ").append(error);
+        StringWriter sw=new StringWriter(); error.printStackTrace(new PrintWriter(sw));
+        sb.append('\n').append(sw.toString().trim());
+      }
+      sb.append("\n---\n");
+      File f=archivoLogs();
+      try(FileOutputStream out=new FileOutputStream(f,true)){
+        out.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+      }
+      if(f.length()>100*1024){ // tope ~100 KB: se conserva la mitad reciente
+        String todo=leerLogs();
+        String recorte=todo.substring(todo.length()/2);
+        int corte=recorte.indexOf("---\n");
+        if(corte>=0) recorte=recorte.substring(corte+4);
+        try(FileOutputStream out=new FileOutputStream(f,false)){
+          out.write(recorte.getBytes(StandardCharsets.UTF_8));
+        }
+      }
+    }catch(Exception ignorado){ /* el log nunca debe tumbar la app */ }
+  }
+  String leerLogs(){
+    try{
+      File f=archivoLogs(); if(!f.exists()) return "";
+      try(FileInputStream in=new FileInputStream(f)){ return leerTodo(in); }
+    }catch(Exception e){ return ""; }
+  }
+  void verLogs(){
+    String logs=leerLogs();
+    TextView t=texto(logs.isEmpty()?"Sin errores registrados. ✅":logs,12,TEXTO,false);
+    t.setTypeface(Typeface.MONOSPACE); t.setTextIsSelectable(true); t.setPadding(dp(16),dp(12),dp(16),dp(12));
+    ScrollView sc=new ScrollView(this); sc.addView(t);
+    new AlertDialog.Builder(this).setTitle("🧾 LOGS de errores").setView(sc)
+      .setPositiveButton("Copiar",(x,w)->copiarLogs())
+      .setNeutralButton("Enviar",(x,w)->enviarLogs())
+      .setNegativeButton("Cerrar",null).show();
+  }
+  void copiarLogs(){
+    String logs=leerLogs();
+    ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+    cm.setPrimaryClip(ClipData.newPlainText("LOGS Gastos Diarios v"+VERSION,
+      logs.isEmpty()?"Sin errores registrados.":logs));
+    Toast.makeText(this,"LOGS copiados 📋",Toast.LENGTH_SHORT).show();
+  }
+  void enviarLogs(){
+    String logs=leerLogs();
+    Intent i=new Intent(Intent.ACTION_SEND); i.setType("text/plain");
+    i.putExtra(Intent.EXTRA_SUBJECT,"LOGS Gastos Diarios v"+VERSION);
+    i.putExtra(Intent.EXTRA_TEXT,logs.isEmpty()?"Sin errores registrados.":logs);
+    omitirBloqueo=true; startActivity(Intent.createChooser(i,"Enviar LOGS"));
+  }
   void crearInterfaz(){ if(interfazCreada){ mostrar(); return; } interfazCreada=true;
     LinearLayout raiz=new LinearLayout(this); raiz.setOrientation(LinearLayout.VERTICAL); raiz.setBackgroundColor(0xFFF4F8FF);
     LinearLayout cab=new LinearLayout(this); cab.setPadding(dp(20),dp(18),dp(20),dp(8)); cab.setGravity(Gravity.CENTER_VERTICAL);
@@ -80,22 +159,20 @@ public class MainActivity extends Activity {
   long[] totales(List<Object[]> ms){ long ing=0,egr=0; for(Object[] m:ms){ if((int)m[1]==1)ing+=(long)m[2]; else egr+=(long)m[2]; } return new long[]{ing,egr,ing-egr}; }
   String hoy(){ return new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date()); }
   /** Fecha ISO estricta AAAA-MM-DD y real (2027-02-30 no pasa). */
-  boolean fechaIsoValida(String f){
-    if(f==null||!f.matches("\\d{4}-\\d{2}-\\d{2}")) return false;
-    SimpleDateFormat sdf=new SimpleDateFormat("yyyy-MM-dd",Locale.US); sdf.setLenient(false);
-    try{ return sdf.format(sdf.parse(f)).equals(f); }catch(Exception e){ return false; }
-  }
+  boolean fechaIsoValida(String f){ return Calculos.fechaIsoValida(f); }
   /** Selector de fecha: arranca en la fecha actual del campo (hoy o la del movimiento al editar). */
   void elegirFecha(EditText campo){
     Calendar cal=Calendar.getInstance();
-    String actual=campo.getText().toString().trim();
+    String actual=campo.getTag() instanceof String?(String)campo.getTag():"";
     if(fechaIsoValida(actual)){
       cal.set(Integer.parseInt(actual.substring(0,4)),
               Integer.parseInt(actual.substring(5,7))-1,
               Integer.parseInt(actual.substring(8,10)));
     }
-    new DatePickerDialog(this,(vista,anio,mes,dia)->
-      campo.setText(String.format(Locale.US,"%04d-%02d-%02d",anio,mes+1,dia)),
+    new DatePickerDialog(this,(vista,anio,mes,dia)->{
+        String iso=String.format(Locale.US,"%04d-%02d-%02d",anio,mes+1,dia);
+        campo.setTag(iso); campo.setText(Calculos.fechaVisible(iso));
+      },
       cal.get(Calendar.YEAR),cal.get(Calendar.MONTH),cal.get(Calendar.DAY_OF_MONTH)).show();
   }
 
@@ -157,7 +234,7 @@ public class MainActivity extends Activity {
     View esp=new View(this); h.addView(esp,new LinearLayout.LayoutParams(dp(12),1));
     LinearLayout col=new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
     col.addView(texto((String)m[3]+(((String)m[4]).isEmpty()?"":" · "+m[4]),16,TEXTO,true));
-    col.addView(texto((String)m[5],13,GRIS,false)); h.addView(col,new LinearLayout.LayoutParams(0,-2,1));
+    col.addView(texto(Calculos.fechaVisible((String)m[5]),13,GRIS,false)); h.addView(col,new LinearLayout.LayoutParams(0,-2,1));
     boolean ing=(int)m[1]==1;
     h.addView(texto((ing?"+":"−")+Calculos.dinero((long)m[2]),17,ing?VERDE:ROJO,true));
     c.addView(h); c.setOnClickListener(v->formulario(m)); contenido.addView(c);
@@ -184,6 +261,20 @@ public class MainActivity extends Activity {
       barra.setLayoutParams(new LinearLayout.LayoutParams(Math.max(dp(12),ancho),dp(14))); c.addView(barra); contenido.addView(c);
     }
   }
+  /** Chips legibles: fondo pastel del color de la categoría + texto oscuro;
+      la seleccionada lleva borde grueso de su color y ✓. */
+  void pintarChips(List<Button> chips,Spinner cat){
+    int sel=cat.getSelectedItemPosition();
+    for(int i=0;i<chips.size();i++){
+      int base=colorCat(CATS[i]);
+      int pastel=Color.rgb(
+        (Color.red(base)+255*3)/4,(Color.green(base)+255*3)/4,(Color.blue(base)+255*3)/4);
+      GradientDrawable g=new GradientDrawable(); g.setColor(pastel); g.setCornerRadius(dp(14));
+      g.setStroke(dp(i==sel?3:1),base);
+      chips.get(i).setBackground(g);
+      chips.get(i).setText((i==sel?"✓ ":"")+icono(CATS[i])+" "+CATS[i]);
+    }
+  }
   void formulario(Object[] m){ formulario(m,-1); }
   void formulario(Object[] m,int tipoPreset){
     LinearLayout f=new LinearLayout(this); f.setOrientation(LinearLayout.VERTICAL); f.setPadding(dp(20),dp(10),dp(20),dp(4));
@@ -191,30 +282,43 @@ public class MainActivity extends Activity {
     EditText monto=new EditText(this); monto.setHint("Monto, ej. 150.50"); monto.setInputType(8194);
     Spinner cat=new Spinner(this); cat.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,CATS));
     EditText nota=new EditText(this); nota.setHint("Nota (opcional)");
-    EditText fecha=new EditText(this); fecha.setText(hoy()); fecha.setHint("Fecha AAAA-MM-DD");
+    EditText fecha=new EditText(this); fecha.setTag(hoy()); fecha.setText(Calculos.fechaVisible(hoy()));
+    fecha.setHint("Fecha dd/mm/aa");
     fecha.setFocusable(false); fecha.setClickable(true);
     fecha.setOnClickListener(v->elegirFecha(fecha));
     if(tipoPreset>=0) tipo.setSelection(tipoPreset);
     if(m!=null){ tipo.setSelection((int)m[1]); monto.setText(String.format(Locale.US,"%.2f",(long)m[2]/100.0));
-      cat.setSelection(Arrays.asList(CATS).indexOf(m[3])); nota.setText((String)m[4]); fecha.setText((String)m[5]); }
+      cat.setSelection(Arrays.asList(CATS).indexOf(m[3])); nota.setText((String)m[4]);
+      fecha.setTag((String)m[5]); fecha.setText(Calculos.fechaVisible((String)m[5])); }
     f.addView(tipo); f.addView(monto);
     LinearLayout chips1=new LinearLayout(this), chips2=new LinearLayout(this);
+    List<Button> chips=new ArrayList<>();
     for(int i=0;i<CATS.length;i++){ final int idx=i;
-      Button chip=boton(icono(CATS[i])+" "+CATS[i],colorCat(CATS[i])); chip.setTextSize(12);
-      chip.setOnClickListener(v->cat.setSelection(idx));
-      (i<5?chips1:chips2).addView(chip,new LinearLayout.LayoutParams(0,dp(44),1)); }
+      Button chip=new Button(this); chip.setAllCaps(false); chip.setTextSize(12);
+      chip.setTypeface(Typeface.DEFAULT_BOLD); chip.setTextColor(TEXTO);
+      chip.setOnClickListener(v->{ cat.setSelection(idx); pintarChips(chips,cat); });
+      chips.add(chip);
+      LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(0,dp(44),1);
+      clp.setMargins(dp(2),dp(2),dp(2),dp(2));
+      (i<5?chips1:chips2).addView(chip,clp); }
+    pintarChips(chips,cat);
+    cat.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+      public void onItemSelected(AdapterView<?> p,View v,int pos,long id){ pintarChips(chips,cat); }
+      public void onNothingSelected(AdapterView<?> p){}
+    });
     f.addView(chips1); f.addView(chips2);
     f.addView(cat); f.addView(nota); f.addView(fecha);
     AlertDialog.Builder d=new AlertDialog.Builder(this).setTitle(m==null?"Registrar movimiento":"Editar movimiento").setView(f)
       .setPositiveButton("Guardar",(x,w)->{
         try{ long cent=Calculos.parsearMonto(monto.getText().toString());
-          String fechaIso=fecha.getText().toString().trim();
-          if(!fechaIsoValida(fechaIso)) throw new IllegalArgumentException("Fecha inválida, usa AAAA-MM-DD");
+          String fechaIso=fecha.getTag() instanceof String?(String)fecha.getTag():"";
+          if(!fechaIsoValida(fechaIso)) throw new IllegalArgumentException("Fecha inválida, usa dd/mm/aa");
           ContentValues v=new ContentValues(); v.put("tipo",tipo.getSelectedItemPosition()); v.put("monto",cent);
           v.put("categoria",(String)cat.getSelectedItem()); v.put("nota",nota.getText().toString().trim()); v.put("fecha",fechaIso);
           if(m==null) db.insert("movimientos",null,v); else db.update("movimientos",v,"id=?",new String[]{""+m[0]});
           mostrar(); Toast.makeText(this,"Guardado ✅",Toast.LENGTH_SHORT).show();
-        }catch(Exception e){ Toast.makeText(this,e.getMessage()==null?"Revisa los datos":e.getMessage(),Toast.LENGTH_LONG).show(); }
+        }catch(Exception e){ registrarError("guardar movimiento",e);
+          Toast.makeText(this,e.getMessage()==null?"Revisa los datos":e.getMessage(),Toast.LENGTH_LONG).show(); }
       }).setNegativeButton("Cancelar",null);
     if(m!=null) d.setNeutralButton("Borrar",(x,w)->{ db.delete("movimientos","id=?",new String[]{""+m[0]}); mostrar(); });
     d.show();
@@ -248,17 +352,24 @@ public class MainActivity extends Activity {
         Toast.makeText(this,"Primero configura un PIN",Toast.LENGTH_LONG).show(); mostrar(); return;
       }
       prefs.edit().putBoolean("bloqueo",checked).apply();
-      if(checked) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-      else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
       Toast.makeText(this,checked?"Bloqueo activado 🔐":"Bloqueo desactivado",Toast.LENGTH_SHORT).show();
     });
     seg.addView(filaSeg);
+    LinearLayout filaCap=new LinearLayout(this);
+    interruptorEn(filaCap,"Bloquear capturas de pantalla",capturasBloqueadas(),checked->{
+      prefs.edit().putBoolean("bloquear_capturas",checked).apply(); aplicarCapturas();
+      Toast.makeText(this,checked?"Capturas bloqueadas 🚫":"Capturas permitidas 📸",Toast.LENGTH_SHORT).show();
+    });
+    seg.addView(filaCap);
+    seg.addView(texto("Por defecto las capturas están permitidas. Activa esto solo si quieres impedirlas.",13,GRIS,false));
     Button btnPin=boton(tienePin?"Cambiar PIN":"Configurar PIN",AZUL);
     btnPin.setOnClickListener(v->dialogoPin()); seg.addView(btnPin);
     contenido.addView(seg);
 
     LinearLayout act=tarjeta(); act.addView(texto("⬆️ Actualizaciones",17,TEXTO,true));
     act.addView(texto("Versión instalada: "+VERSION,15,TEXTO,false));
+    act.addView(texto("Novedades de esta versión (v"+VERSION+"):",14,TEXTO,true));
+    act.addView(texto(NOVEDADES,14,GRIS,false));
     String ultimo=prefs.getString("ultimo_chequeo","");
     act.addView(texto(ultimo.isEmpty()?"Sin revisión todavía.":"Última revisión: "+ultimo,14,GRIS,false));
     LinearLayout filaAct=new LinearLayout(this);
@@ -270,6 +381,24 @@ public class MainActivity extends Activity {
     btnBuscar.setOnClickListener(v->buscarActualizacion(true)); act.addView(btnBuscar);
     act.addView(texto("Se revisa GitHub Releases (josue5793/control-gastos-diarios, público). Solo código, sin tus datos.",13,GRIS,false));
     contenido.addView(act);
+
+    LinearLayout logsCard=tarjeta(); logsCard.addView(texto("🧾 LOGS de errores",17,TEXTO,true));
+    String logs=leerLogs();
+    logsCard.addView(texto(logs.isEmpty()?"Sin errores registrados. ✅"
+      :"Hay errores registrados ("+Math.max(1,logs.length()/1024)+" KB). Puedes verlos, copiarlos o enviarlos.",14,GRIS,false));
+    LinearLayout filaLogs=new LinearLayout(this);
+    Button btnVer=boton("Ver",AZUL); btnVer.setOnClickListener(v->verLogs());
+    Button btnCopiar=boton("Copiar",VERDE); btnCopiar.setOnClickListener(v->copiarLogs());
+    Button btnEnviar=boton("Enviar",AZUL); btnEnviar.setOnClickListener(v->enviarLogs());
+    Button btnBorrar=boton("Borrar",ROJO);
+    btnBorrar.setOnClickListener(v->{ archivoLogs().delete(); mostrar();
+      Toast.makeText(this,"LOGS borrados",Toast.LENGTH_SHORT).show(); });
+    for(Button b:new Button[]{btnVer,btnCopiar,btnEnviar,btnBorrar}){
+      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1); lp.setMargins(dp(2),dp(6),dp(2),0);
+      filaLogs.addView(b,lp);
+    }
+    logsCard.addView(filaLogs);
+    contenido.addView(logsCard);
 
     LinearLayout datos=tarjeta(); datos.addView(texto("🗂️ Datos",17,TEXTO,true));
     datos.addView(texto("Movimientos guardados: "+leer("",null).size()+" · Datos locales en este teléfono, sin cuenta ni servidor.",14,GRIS,false));
@@ -361,7 +490,7 @@ public class MainActivity extends Activity {
           public void onAuthenticationError(int codigo,CharSequence msg){ autenticando=false; }
           public void onAuthenticationFailed(){ }
         });
-    }catch(Exception e){ autenticando=false; }
+    }catch(Exception e){ autenticando=false; registrarError("biometría",e); }
   }
 
   // ---------- Actualizador (GitHub Releases) ----------
@@ -393,12 +522,12 @@ public class MainActivity extends Activity {
           }
           if(urlApk==null||urlApk.isEmpty()) error="La release "+tag+" no trae APK adjunto.";
         }
-      }catch(Exception e){ error="Sin conexión o error de red: "+e.getMessage(); }
+      }catch(Exception e){ registrarError("buscar actualización",e); error="Sin conexión o error de red: "+e.getMessage(); }
       final String eF=error,tagF=tag,urlF=urlApk,notasF=notas;
       runOnUiThread(()->{
         if(pd!=null) pd.dismiss();
         prefs.edit().putLong("ultimo_chequeo_ms",System.currentTimeMillis())
-          .putString("ultimo_chequeo",new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.US).format(new Date())).apply();
+          .putString("ultimo_chequeo",new SimpleDateFormat("dd/MM/yy HH:mm",Locale.US).format(new Date())).apply();
         if(eF!=null){ if(manual) dialogo("Actualización",eF); if(pantalla.equals("ajustes")) mostrar(); return; }
         if(VersionUtil.esMasNueva(tagF,VERSION)){
           String textoNotas=notasF.length()>400?notasF.substring(0,400)+"…":notasF;
@@ -444,7 +573,7 @@ public class MainActivity extends Activity {
           }
         }
         error=verificarApk(destino);
-      }catch(Exception e){ error="No se pudo descargar: "+e.getMessage(); }
+      }catch(Exception e){ registrarError("descargar actualización",e); error="No se pudo descargar: "+e.getMessage(); }
       final String eF=error;
       runOnUiThread(()->{ pd.dismiss();
         if(eF!=null) dialogo("Actualización",eF); else instalar(destino); });
@@ -464,7 +593,7 @@ public class MainActivity extends Activity {
       if(firmasActuales.isEmpty()||!firmasActuales.equals(firmasNuevas))
         return "La firma del APK no coincide con la instalada. No se instala por seguridad.";
       return null;
-    }catch(Exception e){ return "No se pudo verificar el APK: "+e.getMessage(); }
+    }catch(Exception e){ registrarError("verificar APK",e); return "No se pudo verificar el APK: "+e.getMessage(); }
   }
   java.util.Set<String> firmas(PackageInfo pi){
     java.util.Set<String> r=new HashSet<>();
@@ -500,7 +629,7 @@ public class MainActivity extends Activity {
       PendingIntent pi=PendingIntent.getActivity(this,sesionId,resultado,flags);
       omitirBloqueo=true;
       sesion.commit(pi.getIntentSender()); sesion.close();
-    }catch(Exception e){ dialogo("Actualización","No se pudo iniciar la instalación: "+e.getMessage()); }
+    }catch(Exception e){ registrarError("instalar actualización",e); dialogo("Actualización","No se pudo iniciar la instalación: "+e.getMessage()); }
   }
   void manejarResultadoInstalacion(Intent i){
     if(i==null||!"com.josue.gastos.INSTALACION".equals(i.getAction())) return;
