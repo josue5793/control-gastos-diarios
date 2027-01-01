@@ -1,8 +1,8 @@
-# Informe técnico — Control Gastos Diarios (v1.0–v1.7)
+# Informe técnico — Control Gastos Diarios (v1.0–v1.8)
 
-**Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 1.7 (versionCode 8) · **Paquete:** `com.josue.gastos`
+**Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 1.8 (versionCode 9) · **Paquete:** `com.josue.gastos`
 **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código)
-**Releases:** https://github.com/josue5793/control-gastos-diarios/releases · **Latest v1.7:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.7
+**Releases:** https://github.com/josue5793/control-gastos-diarios/releases · **Latest v1.8:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.8
 
 Informe elaborado leyendo el código fuente real, verificando los APK y
 re-ejecutando los tests. Sustituye como documento vigente al
@@ -23,15 +23,15 @@ consulta GitHub Releases. Propósito, filosofía y prioridades en
 
 | Dato | Valor |
 |---|---|
-| APK v1.7 | `gastos-diarios-1.7.apk`, 415,307 bytes |
-| SHA-256 del APK v1.7 | `b4388a002190657124fb06df93f674feb9d570c2698a6036ab56e9d0f4456073` |
-| Certificado de firma (SHA-256) | `32a21b695368d6498d36c571f9e1b3629cccee6edb468bc951abfba1b70bbb92` (idéntico en v1.0–v1.7) |
+| APK v1.8 | `gastos-diarios-1.8.apk`, 415,307 bytes |
+| SHA-256 del APK v1.8 | `2efa75969967d14e14a51347b6a2f615658eb30a8c77763725cb13b6237dde7f` |
+| Certificado de firma (SHA-256) | `32a21b695368d6498d36c571f9e1b3629cccee6edb468bc951abfba1b70bbb92` (idéntico en v1.0–v1.8) |
 | Titular del certificado | CN=Josue Hernandez, O=Personal, C=MX (autofirmado) |
 | Android mínimo / objetivo / compilación | API 26 (Android 8.0) / API 34 / API 34 |
 | Lenguaje | Java 17, sin Kotlin, sin AndroidX, sin Gradle, sin dependencias |
-| Código propio | 853 líneas Java (4 clases) + 56 de tests + script de build e icono |
+| Código propio | 1,015 líneas Java (4 clases) + 83 de tests + script de build e icono |
 | Permisos | 3: `INTERNET`, `REQUEST_INSTALL_PACKAGES`, `USE_BIOMETRIC` |
-| Tests | 44/44 (los ejecuta `compilar.sh`) |
+| Tests | 78/78 (los ejecuta `compilar.sh`) |
 | Animaciones | Ninguna (por decisión de Josué desde v1.2) |
 
 ### Historial completo
@@ -46,15 +46,16 @@ consulta GitHub Releases. Propósito, filosofía y prioridades en
 | v1.5 | 6 | 411,211 | `88c5a84615861eb118620ee59e4661f9f0a91e6dccd2a5bcc5247ba8e9e35a25` | Capturas permitidas/bloqueo opcional, contraste chips, fecha dd/mm/aa, novedades, LOGS |
 | v1.6 | 7 | 411,211 | `23151d35041d3e71fc06a724cb7b7d4c4f23c58ef60f5e78e73c7028461625d3` | Tarjetas de categorías 3×3, icono y nombre completos sin recortes |
 | v1.7 | 8 | 415,307 | `b4388a002190657124fb06df93f674feb9d570c2698a6036ab56e9d0f4456073` | Personalización, tarjetas desplegables de Configuración, ojo de saldo persistente |
+| v1.8 | 9 | 415,307 | `2efa75969967d14e14a51347b6a2f615658eb30a8c77763725cb13b6237dde7f` | Categorías propias de ingresos separadas de egresos, migración de datos, análisis de ingresos por categoría |
 
-Las siete comparten certificado de firma (verificado por digest en cada
+Las ocho comparten certificado de firma (verificado por digest en cada
 APK): cada versión instala encima de la anterior conservando datos.
 
-Releases publicadas: v1.0–v1.7 (Latest en su momento, un APK por release).
-La v1.7 es la **Release Latest**
-(https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.7),
-con asset único `gastos-diarios-1.7.apk`. Solo queda pendiente la prueba
-en el teléfono de Josué del ojo de saldo y las tarjetas desplegables.
+Releases publicadas: v1.0–v1.8 (Latest en su momento, un APK por release).
+La v1.8 es la **Release Latest**
+(https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.8),
+con asset único `gastos-diarios-1.8.apk`. Solo queda pendiente la prueba
+en el teléfono de Josué de las categorías de ingreso y la migración.
 
 ---
 
@@ -73,11 +74,11 @@ app/
   res/mipmap-anydpi-v26/      icono adaptativo + roundIcon (v1.4)
   res/xml/                    backup_rules / data_extraction_rules (v1.3)
   src/com/josue/gastos/
-    MainActivity.java (519 líneas)  TODA la UI y la lógica de pantallas
-    Calculos.java     ( 93 líneas)  dinero, parseo de montos, CSV, fecha ISO
+    MainActivity.java (781 líneas)  TODA la UI y la lógica de pantallas
+    Calculos.java     (163 líneas)  dinero, montos, categorías por tipo/migración, CSV, fecha
     Seguridad.java    ( 48 líneas)  PIN: sal, hash, backoff de intentos
     VersionUtil.java  ( 23 líneas)  comparación de versiones del actualizador
-tests/TestCalculos.java (45 líneas) tests de lógica pura, sin framework
+tests/TestCalculos.java (83 líneas) tests de lógica pura, sin framework
 herramientas/generar_icono.py       regenera los PNG del icono al compilar
 privado/                             llave de firma (fuera del repo, en .gitignore)
 ```
@@ -385,25 +386,51 @@ Corrección en `MainActivity.formulario()` / `pintarChips()`:
   movimientos de hoy no cambia.
 - Sin cambios de datos ni firma: instala encima de v1.6.
 
+## 8.4 v1.8 — Categorías propias de ingresos
+
+- **Listas separadas por tipo** en `Calculos`: `CATEGORIAS_EGRESO`
+  (Comida, Transporte, Casa, Salud, Escuela, Trabajo, Otro) y
+  `CATEGORIAS_INGRESO` (Sueldo, Ventas, Honorarios, Beca, Reembolso,
+  Intereses, Renta, Capital inicial, Otro ingreso), sin solape entre
+  ambas. Icono y color propios por categoría nueva.
+- **Formulario**: al cambiar Egreso/Ingreso se reconstruyen selector y
+  tarjetas de ese tipo (3 columnas, 68 dp); al guardar se valida que la
+  categoría sea del tipo elegido. Editar arranca en el tipo y categoría
+  (ya migrada) del movimiento.
+- **Migración de datos existentes** (`MainActivity.migrarCategorias()`,
+  al abrir, en transacción, idempotente): `Calculos.categoriaMigrada`
+  conserva Sueldo/Ventas, Trabajo (ingreso) → Honorarios, Otro (ingreso)
+  → Otro ingreso, y cualquier categoría del otro tipo o desconocida →
+  Otro/Otro ingreso. Si la categoría cambia, la original se conserva en
+  la nota («Antes: …», sin duplicar la marca). No se tocan montos,
+  fechas ni tipos; mismo `gastos.db`, sin cambio de esquema.
+- **Análisis compatible**: dona + barras de ingresos del mes por su
+  categoría y de egresos por la suya (`seccionCategoriasMes`); agrupa
+  por categoría migrada aunque quedara algún dato viejo. Historial y
+  CSV sin cambio de formato.
+- Sin cambio de firma: instala encima de v1.7 conservando datos.
+
 ## 9. Tests y verificación
 
-- `tests/TestCalculos.java`: **44/44** en v1.7 (41/41 en v1.6; +3 del ojo de saldo), ejecutados
+- `tests/TestCalculos.java`: **78/78** en v1.8 (44/44 en v1.7; +34 de
+  categorías por tipo sin solape, migración y nota «Antes: …»), ejecutados
   por `compilar.sh`. Cubren balance, formato con miles (positivo/negativo),
   parseo (`1,500`, `150,50`, `150.50`, `$1,234.50`, `-$1,234.50`) y rechazos
   ambiguos, escape CSV, comparación de versiones, PIN (validez, hash) y
   backoff (`Seguridad.esperaPinSegundos()`).
-- Verificado sobre los APK v1.6 y v1.7 (y en su momento v1.0–v1.5): paquete, versionCode/Name (desde
+- Verificado sobre los APK v1.7 y v1.8 (y en su momento v1.0–v1.6): paquete, versionCode/Name (desde
   v1.1), firma válida y certificado idéntico; SHA-256 de la tabla §1.
 - **No hay** tests de interfaz, base de datos, biometría ni actualizador:
   esas rutas solo se validan en el teléfono real.
-- **Pendiente de prueba en campo (Josué)**: v1.7 encima de v1.6 (o vía
-  actualizador), ojo ocultar/mostrar saldo y persistencia al reabrir,
-  Personalización y desplegables de Configuración. Hasta esa prueba
+- **Pendiente de prueba en campo (Josué)**: v1.8 encima de v1.7 (o vía
+  actualizador), categorías propias al registrar ingreso/egreso,
+  migración del historial anterior y análisis de ingresos por categoría.
+  Hasta esa prueba
   «construida y publicada» no es «verificada en su teléfono».
 
 ---
 
-## 10. Limitaciones conocidas (código v1.7)
+## 10. Limitaciones conocidas (código v1.8)
 
 ### Funcionales
 1. **Borrar sin confirmación ni deshacer**: un toque en «Borrar» elimina al instante.
@@ -412,10 +439,11 @@ Corrección en `MainActivity.formulario()` / `pintarChips()`:
 3. Categorías fijas; sin presupuestos, recurrentes, cuentas múltiples
    (efectivo/tarjeta) ni adjuntos de recibos.
 4. CSV solo de salida y como texto compartido; sin importar/restaurar.
-5. Una categoría desconocida en BD dejaría el spinner sin selección al editar.
+5. Categorías fijas por tipo (v1.8): una categoría desconocida en BD se
+   migra a Otro/Otro ingreso al abrir, conservando la original en la nota.
 
 ### Técnicas
-6. `MainActivity` monolítica (658 líneas): UI + BD + seguridad + actualizador.
+6. `MainActivity` monolítica (781 líneas): UI + BD + seguridad + actualizador.
 7. Sin migraciones de BD versionadas ni índices (irrelevante al volumen actual).
 8. Rotación recrea la actividad: con bloqueo activo exige re-autenticar y el
    formulario abierto se pierde.
@@ -465,7 +493,7 @@ Corrección en `MainActivity.formulario()` / `pintarChips()`:
 ## 12. Conclusión
 
 De v1.0 a v1.6, Control Gastos Diarios creció de MVP local a app personal
-completa sin perder su filosofía: 853 líneas de Java sin dependencias, datos
+completa sin perder su filosofía: 1,015 líneas de Java sin dependencias, datos
 locales en centavos enteros, bloqueo huella/PIN con backoff, actualizador
 que verifica paquete, versión y firma, visual claro sin animaciones e icono
 propio. Las debilidades del informe v1.2 más importantes (fecha, montos,

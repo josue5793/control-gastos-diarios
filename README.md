@@ -9,12 +9,12 @@ que consulta GitHub Releases.
 - **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código; nunca datos)
 - **Descargas:** https://github.com/josue5793/control-gastos-diarios/releases
 - **Paquete:** `com.josue.gastos` · Android 8.0+ (API 26) · Java 17, sin Gradle, sin Kotlin, sin AndroidX
-- **Versión actual:** v1.7 (versionCode 8), ver `version.properties` · **Release Latest:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.7
+- **Versión actual:** v1.8 (versionCode 9), ver `version.properties` · **Release Latest:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.8
 
 ## Documentación
 
 - [PLAN.md](PLAN.md) — propósito, filosofía, flujo de trabajo, decisiones y pendientes.
-- [INFORME-TECNICO.md](INFORME-TECNICO.md) — informe técnico vigente (hasta v1.7): arquitectura, datos, seguridad, actualizador, tests y limitaciones.
+- [INFORME-TECNICO.md](INFORME-TECNICO.md) — informe técnico vigente (hasta v1.8): arquitectura, datos, seguridad, actualizador, tests y limitaciones.
 - [INFORME-TECNICO-v1.2.md](INFORME-TECNICO-v1.2.md) — informe histórico de la v1.2 (foto de ese momento; varias limitaciones ahí ya se corrigieron en v1.3).
 
 ## Historial de versiones
@@ -32,7 +32,8 @@ los datos, sin desinstalar.
 | v1.4 | 5 | 1 ene 2027 | Nuevo icono de Josué (moneda dorada `$` sobre azul), todas las densidades + adaptativo | [v1.4](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.4) |
 | v1.5 | 6 | 1 ene 2027 | Capturas permitidas (bloqueo opcional en Ajustes), contraste de categorías, fecha dd/mm/aa, novedades en Actualizaciones, LOGS copiar/enviar | [v1.5](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.5) |
 | v1.6 | 7 | 1 ene 2027 | Tarjetas de categorías corregidas: 3 columnas, icono y nombre completos sin recortes | [v1.6](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.6) |
-| v1.7 | 8 | 1 ene 2027 | Personalización en Configuración, tarjetas desplegables por categoría, ojo mostrar/ocultar saldo | [v1.7 Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.7) |
+| v1.7 | 8 | 1 ene 2027 | Personalización en Configuración, tarjetas desplegables por categoría, ojo mostrar/ocultar saldo | [v1.7](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.7) |
+| v1.8 | 9 | 1 ene 2027 | Categorías propias de ingresos separadas de egresos, migración automática de datos, análisis de ingresos por categoría | [v1.8 Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.8) |
 
 ## MVP 1.0 (1 ene 2027)
 - Inicio: balance de hoy y del mes, ingresos/egresos, movimientos de hoy.
@@ -93,6 +94,14 @@ los datos, sin desinstalar.
 - 👁️ **Ojo en la ventana principal** junto a «Balance del mes»: un toque oculta el saldo (`$••••••`, sin revelar monto ni signo) y otro lo muestra. La elección es **persistente** (se recuerda al cerrar y reabrir) y es la misma del interruptor en Personalización.
 - Misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.6 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones. Tests 44/44.
 
+## v1.8 (1 ene 2027) — Categorías propias de ingresos
+- 💰 **Ingresos con sus propias categorías**: Sueldo, Ventas, Honorarios, Beca, Reembolso, Intereses, Renta, Capital inicial y Otro ingreso. Ya no comparten la lista con los egresos.
+- 🧾 **Egresos** conservan: Comida, Transporte, Casa, Salud, Escuela, Trabajo y Otro.
+- 🔄 Al registrar/editar, cambiar Egreso/Ingreso reconstruye las tarjetas de categorías de ese tipo; no se puede guardar una categoría del otro tipo.
+- 🗂️ **Migración automática e idempotente** al abrir: Sueldo/Ventas se conservan, Trabajo (ingreso) pasa a Honorarios, Otro (ingreso) a Otro ingreso y cualquier categoría del otro tipo cae en Otro/Otro ingreso conservando la original en la nota («Antes: …»). Sin perder movimientos ni montos.
+- 📊 **Análisis** muestra dona + barras de **ingresos del mes por categoría** y de egresos por categoría. Historial y CSV compatibles (mismo formato, categorías nuevas en texto).
+- Misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.7 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones. Tests 78/78.
+
 ## Privacidad y seguridad (resumen)
 
 - Sin cuenta, sin servidor propio, sin analítica, sin publicidad, sin rastreadores.
@@ -115,12 +124,12 @@ cd ~/workspace/control-gastos
 # Verificación manual opcional:
 export PATH=$HOME/workspace/android-tools/jdk17/bin:$PATH
 BT=~/workspace/android-tools/sdk/build-tools/34.0.0
-$BT/apksigner verify --verbose --print-certs gastos-diarios-1.7.apk
-$BT/aapt2 dump badging gastos-diarios-1.7.apk | head -1
-sha256sum gastos-diarios-1.7.apk
+$BT/apksigner verify --verbose --print-certs gastos-diarios-1.8.apk
+$BT/aapt2 dump badging gastos-diarios-1.8.apk | head -1
+sha256sum gastos-diarios-1.8.apk
 ```
 
-Tests: `tests/TestCalculos.java` (44/44 en v1.7; los ejecuta `compilar.sh`).
+Tests: `tests/TestCalculos.java` (78/78 en v1.8; los ejecuta `compilar.sh`).
 
 ## Publicación (disciplina de release)
 
@@ -132,5 +141,5 @@ Tests: `tests/TestCalculos.java` (44/44 en v1.7; los ejecuta `compilar.sh`).
 
 ## Pendiente
 
-- Prueba en teléfono de v1.7: actualizar encima (o vía actualizador), tocar el ojo 👁️ para ocultar/mostrar el saldo, cerrar y reabrir para confirmar que se recuerda, y abrir/cerrar las tarjetas desplegables de Configuración (incluida la nueva Personalización).
+- Prueba en teléfono de v1.8: actualizar encima (o vía actualizador), registrar un ingreso y ver sus categorías propias, cambiar a egreso y ver las suyas, revisar que el historial anterior migró (p. ej. Capital inicial en Otro ingreso) y el Análisis de ingresos por categoría.
 - Mejoras candidatas (sin construir hasta que Josué lo pida): confirmación + deshacer al borrar, búsqueda/filtros en historial, importar/restaurar CSV, cifrado de la BD con AndroidKeyStore. Ver [PLAN.md](PLAN.md).

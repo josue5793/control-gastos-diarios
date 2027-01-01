@@ -27,11 +27,11 @@ public class MainActivity extends Activity {
   // Generado por compilar.sh desde version.properties (única fuente).
   static final String VERSION=Version.VERSION; static final int VERSION_CODE=Version.VERSION_CODE;
   static final String URL_RELEASES="https://api.github.com/repos/josue5793/control-gastos-diarios/releases/latest";
-  static final String[] CATS={"Comida","Transporte","Casa","Salud","Escuela","Trabajo","Ventas","Sueldo","Otro"};
+  // Categorías separadas por tipo (v1.8): ver Calculos.CATEGORIAS_*.
   static final String NOVEDADES=
-    "• Nueva zona de Personalización en Configuración.\n"+
-    "• Configuración organizada en tarjetas desplegables por categoría.\n"+
-    "• Ojo en la ventana principal para mostrar u ocultar el saldo (se recuerda tu elección).";
+    "• Los ingresos tienen sus propias categorías: Sueldo, Ventas, Honorarios, Beca, Reembolso, Intereses, Renta, Capital inicial y Otro ingreso.\n"+
+    "• Los egresos conservan Comida, Transporte, Casa, Salud, Escuela, Trabajo y Otro.\n"+
+    "• Tus movimientos anteriores se migran solos sin perder datos y el Análisis muestra ingresos y egresos por categoría.";
   static final int AZUL=0xFF2E6BC4, VERDE=0xFF1E9E6A, ROJO=0xFFE05252, TEXTO=0xFF16324F, GRIS=0xFF5B7186;
 
   protected void onCreate(Bundle b){ super.onCreate(b);
@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     instalarCapturaErrores(); aplicarCapturas();
     db=openOrCreateDatabase("gastos.db",MODE_PRIVATE,null);
     db.execSQL("CREATE TABLE IF NOT EXISTS movimientos(id INTEGER PRIMARY KEY AUTOINCREMENT,tipo INTEGER,monto INTEGER,categoria TEXT,nota TEXT,fecha TEXT)");
+    migrarCategorias();
     manejarResultadoInstalacion(getIntent());
     if(bloqueoActivo()){ mostrarBloqueo(); }
     else { desbloqueado=true; crearInterfaz(); buscarActualizacion(false); }
@@ -163,6 +164,32 @@ public class MainActivity extends Activity {
     c.close(); return r;
   }
   long[] totales(List<Object[]> ms){ long ing=0,egr=0; for(Object[] m:ms){ if((int)m[1]==1)ing+=(long)m[2]; else egr+=(long)m[2]; } return new long[]{ing,egr,ing-egr}; }
+  /** Migración v1.8 (idempotente): deja cada movimiento en una categoría
+      válida para su tipo; si cambia, la original queda anotada en la nota. */
+  void migrarCategorias(){
+    try{
+      Cursor c=db.rawQuery("SELECT id,tipo,categoria,nota FROM movimientos",null);
+      List<Object[]> cambios=new ArrayList<>();
+      while(c.moveToNext()){
+        long id=c.getLong(0); int tipo=c.getInt(1);
+        String cat=c.getString(2), nota=c.getString(3);
+        String nueva=Calculos.categoriaMigrada(tipo,cat);
+        if(!nueva.equals(cat))
+          cambios.add(new Object[]{id,nueva,Calculos.notaTrasMigracion(nota,cat,nueva)});
+      }
+      c.close();
+      if(cambios.isEmpty()) return;
+      db.beginTransaction();
+      try{
+        for(Object[] x:cambios){
+          ContentValues v=new ContentValues();
+          v.put("categoria",(String)x[1]); v.put("nota",(String)x[2]);
+          db.update("movimientos",v,"id=?",new String[]{""+x[0]});
+        }
+        db.setTransactionSuccessful();
+      } finally { db.endTransaction(); }
+    }catch(Exception e){ registrarError("migrar categorías v1.8",e); }
+  }
   String hoy(){ return new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date()); }
   /** Fecha ISO estricta AAAA-MM-DD y real (2027-02-30 no pasa). */
   boolean fechaIsoValida(String f){ return Calculos.fechaIsoValida(f); }
@@ -237,8 +264,8 @@ public class MainActivity extends Activity {
     if(ms.isEmpty()) contenido.addView(texto("Aún no hay movimientos.",15,GRIS,false));
     for(Object[] m:ms) fila(m);
   }
-  String icono(String cat){ switch(cat){case "Comida":return "🍔";case "Transporte":return "🚗";case "Casa":return "🏠";case "Salud":return "💊";case "Escuela":return "🎓";case "Trabajo":return "💼";case "Ventas":return "🛒";case "Sueldo":return "💵";default:return "📌";} }
-  int colorCat(String cat){ switch(cat){case "Comida":return 0xFFF2994A;case "Transporte":return 0xFF2E6BC4;case "Casa":return 0xFF9B51E0;case "Salud":return 0xFFE05252;case "Escuela":return 0xFF00A8A8;case "Trabajo":return 0xFF5B7186;case "Ventas":return 0xFF1E9E6A;case "Sueldo":return 0xFF27AE60;default:return 0xFFF2C94C;} }
+  String icono(String cat){ if(cat==null) return "📌"; switch(cat){case "Comida":return "🍔";case "Transporte":return "🚗";case "Casa":return "🏠";case "Salud":return "💊";case "Escuela":return "🎓";case "Trabajo":return "💼";case "Ventas":return "🛒";case "Sueldo":return "💵";case "Honorarios":return "🧾";case "Beca":return "🏅";case "Reembolso":return "↩️";case "Intereses":return "🏦";case "Renta":return "🔑";case "Capital inicial":return "🌱";case "Otro ingreso":return "💰";default:return "📌";} }
+  int colorCat(String cat){ if(cat==null) return 0xFFF2C94C; switch(cat){case "Comida":return 0xFFF2994A;case "Transporte":return 0xFF2E6BC4;case "Casa":return 0xFF9B51E0;case "Salud":return 0xFFE05252;case "Escuela":return 0xFF00A8A8;case "Trabajo":return 0xFF5B7186;case "Ventas":return 0xFF1E9E6A;case "Sueldo":return 0xFF27AE60;case "Honorarios":return 0xFF2F80ED;case "Beca":return 0xFFBB6BD9;case "Reembolso":return 0xFF56CCF2;case "Intereses":return 0xFF219653;case "Renta":return 0xFFF2994A;case "Capital inicial":return 0xFF6FCF97;case "Otro ingreso":return 0xFFD9A404;default:return 0xFFF2C94C;} }
   class DonaView extends View{ Map<String,Long> datos; DonaView(Map<String,Long> d){super(MainActivity.this);datos=d;}
     protected void onDraw(Canvas cv){ super.onDraw(cv); long total=0; for(long v:datos.values())total+=v;
       Paint pt=new Paint(Paint.ANTI_ALIAS_FLAG); pt.setStyle(Paint.Style.STROKE); pt.setStrokeWidth(dp(28));
@@ -264,12 +291,18 @@ public class MainActivity extends Activity {
     String desde=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(cal.getTime());
     bloqueBalance("ÚLTIMOS 7 DÍAS",leer("WHERE fecha>=?",new String[]{desde}));
     bloqueBalance("ESTE MES",leer("WHERE substr(fecha,1,7)=?",new String[]{hoy().substring(0,7)}));
-    contenido.addView(texto("Egresos del mes por categoría",18,TEXTO,true));
+    seccionCategoriasMes(1,"Ingresos del mes por categoría","Sin ingresos este mes.");
+    seccionCategoriasMes(0,"Egresos del mes por categoría","Sin egresos este mes.");
+  }
+  /** Dona + barras de un tipo (ingreso/egreso) por su propia categoría. */
+  void seccionCategoriasMes(int tipo,String titulo,String vacio){
+    contenido.addView(texto(titulo,18,TEXTO,true));
     Map<String,Long> por=new TreeMap<>(); long max=1;
-    for(Object[] m:leer("WHERE tipo=0 AND substr(fecha,1,7)=?",new String[]{hoy().substring(0,7)})){
-      long v=por.getOrDefault((String)m[3],0L)+(long)m[2]; por.put((String)m[3],v); max=Math.max(max,v);
+    for(Object[] m:leer("WHERE tipo=? AND substr(fecha,1,7)=?",new String[]{""+tipo,hoy().substring(0,7)})){
+      String cat=Calculos.categoriaMigrada(tipo,(String)m[3]);
+      long v=por.getOrDefault(cat,0L)+(long)m[2]; por.put(cat,v); max=Math.max(max,v);
     }
-    if(por.isEmpty()) contenido.addView(texto("Sin egresos este mes.",15,GRIS,false));
+    if(por.isEmpty()) contenido.addView(texto(vacio,15,GRIS,false));
     else { LinearLayout dc=tarjeta(); DonaView dona=new DonaView(por);
       dc.addView(dona,new LinearLayout.LayoutParams(dp(210),dp(210)));
       dc.setGravity(Gravity.CENTER_HORIZONTAL); contenido.addView(dc); }
@@ -283,17 +316,17 @@ public class MainActivity extends Activity {
   }
   /** Chips legibles: fondo pastel del color de la categoría + texto oscuro;
       la seleccionada lleva borde grueso de su color y ✓. */
-  void pintarChips(List<Button> chips,Spinner cat){
+  void pintarChips(List<Button> chips,Spinner cat,String[] cats){
     int sel=cat.getSelectedItemPosition();
-    for(int i=0;i<chips.size();i++){
-      int base=colorCat(CATS[i]);
+    for(int i=0;i<chips.size()&&i<cats.length;i++){
+      int base=colorCat(cats[i]);
       int pastel=Color.rgb(
         (Color.red(base)+255*3)/4,(Color.green(base)+255*3)/4,(Color.blue(base)+255*3)/4);
       GradientDrawable g=new GradientDrawable(); g.setColor(pastel); g.setCornerRadius(dp(14));
       g.setStroke(dp(i==sel?3:1),base);
       chips.get(i).setBackground(g);
-      chips.get(i).setText((i==sel?"✓ ":"")+icono(CATS[i])+"\n"+CATS[i]);
-      chips.get(i).setContentDescription(CATS[i]+(i==sel?", seleccionada":""));
+      chips.get(i).setText((i==sel?"✓ ":"")+icono(cats[i])+"\n"+cats[i]);
+      chips.get(i).setContentDescription(cats[i]+(i==sel?", seleccionada":""));
     }
   }
   void formulario(Object[] m){ formulario(m,-1); }
@@ -301,43 +334,68 @@ public class MainActivity extends Activity {
     LinearLayout f=new LinearLayout(this); f.setOrientation(LinearLayout.VERTICAL); f.setPadding(dp(20),dp(10),dp(20),dp(4));
     Spinner tipo=new Spinner(this); tipo.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"⬇ Egreso","⬆ Ingreso"}));
     EditText monto=new EditText(this); monto.setHint("Monto, ej. 150.50"); monto.setInputType(8194);
-    Spinner cat=new Spinner(this); cat.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,CATS));
+    Spinner cat=new Spinner(this);
     EditText nota=new EditText(this); nota.setHint("Nota (opcional)");
     EditText fecha=new EditText(this); fecha.setTag(hoy()); fecha.setText(Calculos.fechaVisible(hoy()));
     fecha.setHint("Fecha dd/mm/aa");
     fecha.setFocusable(false); fecha.setClickable(true);
     fecha.setOnClickListener(v->elegirFecha(fecha));
-    if(tipoPreset>=0) tipo.setSelection(tipoPreset);
-    if(m!=null){ tipo.setSelection((int)m[1]); monto.setText(String.format(Locale.US,"%.2f",(long)m[2]/100.0));
-      cat.setSelection(Arrays.asList(CATS).indexOf(m[3])); nota.setText((String)m[4]);
+    int tipoInicial=m!=null?(int)m[1]:(tipoPreset>=0?tipoPreset:0);
+    String catInicial=m!=null?Calculos.categoriaMigrada(tipoInicial,(String)m[3])
+                             :Calculos.categoriasDe(tipoInicial)[0];
+    tipo.setSelection(tipoInicial);
+    if(m!=null){ monto.setText(String.format(Locale.US,"%.2f",(long)m[2]/100.0));
+      nota.setText((String)m[4]);
       fecha.setTag((String)m[5]); fecha.setText(Calculos.fechaVisible((String)m[5])); }
     f.addView(tipo); f.addView(monto);
-    // 3 columnas x 3 filas: en teléfono cada tarjeta queda ancha y alta
-    // para mostrar icono y nombre completos (antes 5 por fila recortaba).
-    LinearLayout[] filasChips=new LinearLayout[3];
-    for(int r=0;r<filasChips.length;r++) filasChips[r]=new LinearLayout(this);
+    // Categorías propias por tipo (v1.8): al cambiar Egreso/Ingreso se
+    // reconstruyen el selector y las tarjetas (3 columnas, icono+nombre).
+    LinearLayout zonaCats=new LinearLayout(this); zonaCats.setOrientation(LinearLayout.VERTICAL);
     List<Button> chips=new ArrayList<>();
-    for(int i=0;i<CATS.length;i++){ final int idx=i;
-      Button chip=new Button(this); chip.setAllCaps(false); chip.setTextSize(13);
-      chip.setTypeface(Typeface.DEFAULT_BOLD); chip.setTextColor(TEXTO);
-      chip.setGravity(Gravity.CENTER); chip.setSingleLine(false); chip.setMaxLines(2);
-      chip.setEllipsize(null); chip.setIncludeFontPadding(true);
-      // En pantallas estrechas o fuente grande reduce hasta 10sp antes que recortar.
-      chip.setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-      chip.setMinHeight(0); chip.setMinimumHeight(0);
-      chip.setMinWidth(0); chip.setMinimumWidth(0);
-      chip.setPadding(dp(2),dp(4),dp(2),dp(4));
-      chip.setOnClickListener(v->{ cat.setSelection(idx); pintarChips(chips,cat); });
-      chips.add(chip);
-      LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(0,dp(68),1);
-      clp.setMargins(dp(3),dp(3),dp(3),dp(3));
-      filasChips[i/3].addView(chip,clp); }
-    pintarChips(chips,cat);
-    cat.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
-      public void onItemSelected(AdapterView<?> p,View v,int pos,long id){ pintarChips(chips,cat); }
+    String[][] catsActual={Calculos.categoriasDe(tipoInicial)};
+    int[] tipoActual={-1};
+    java.util.function.BiConsumer<Integer,String> aplicarTipo=(t,catDeseada)->{
+      tipoActual[0]=t;
+      String[] cats=Calculos.categoriasDe(t); catsActual[0]=cats;
+      cat.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,cats));
+      int idx=catDeseada==null?-1:Arrays.asList(cats).indexOf(catDeseada);
+      cat.setSelection(idx>=0?idx:0);
+      zonaCats.removeAllViews(); chips.clear();
+      for(int r=0;r<(cats.length+2)/3;r++){
+        LinearLayout fila=new LinearLayout(this);
+        for(int col=0;col<3;col++){
+          int i=r*3+col;
+          LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(0,dp(68),1);
+          clp.setMargins(dp(3),dp(3),dp(3),dp(3));
+          if(i>=cats.length){ fila.addView(new View(this),clp); continue; }
+          final int idxChip=i;
+          Button chip=new Button(this); chip.setAllCaps(false); chip.setTextSize(13);
+          chip.setTypeface(Typeface.DEFAULT_BOLD); chip.setTextColor(TEXTO);
+          chip.setGravity(Gravity.CENTER); chip.setSingleLine(false); chip.setMaxLines(2);
+          chip.setEllipsize(null); chip.setIncludeFontPadding(true);
+          chip.setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+          chip.setMinHeight(0); chip.setMinimumHeight(0);
+          chip.setMinWidth(0); chip.setMinimumWidth(0);
+          chip.setPadding(dp(2),dp(4),dp(2),dp(4));
+          chip.setOnClickListener(v->{ cat.setSelection(idxChip); pintarChips(chips,cat,catsActual[0]); });
+          chips.add(chip); fila.addView(chip,clp);
+        }
+        zonaCats.addView(fila);
+      }
+      pintarChips(chips,cat,cats);
+    };
+    aplicarTipo.accept(tipoInicial,catInicial);
+    tipo.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+      public void onItemSelected(AdapterView<?> p,View v,int pos,long id){
+        if(pos!=tipoActual[0]) aplicarTipo.accept(pos,null);
+      }
       public void onNothingSelected(AdapterView<?> p){}
     });
-    for(LinearLayout fila:filasChips) f.addView(fila);
+    cat.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+      public void onItemSelected(AdapterView<?> p,View v,int pos,long id){ pintarChips(chips,cat,catsActual[0]); }
+      public void onNothingSelected(AdapterView<?> p){}
+    });
+    f.addView(zonaCats);
     f.addView(cat); f.addView(nota); f.addView(fecha);
     ScrollView scrollFormulario=new ScrollView(this); scrollFormulario.addView(f);
     AlertDialog.Builder d=new AlertDialog.Builder(this).setTitle(m==null?"Registrar movimiento":"Editar movimiento").setView(scrollFormulario)
@@ -345,8 +403,12 @@ public class MainActivity extends Activity {
         try{ long cent=Calculos.parsearMonto(monto.getText().toString());
           String fechaIso=fecha.getTag() instanceof String?(String)fecha.getTag():"";
           if(!fechaIsoValida(fechaIso)) throw new IllegalArgumentException("Fecha inválida, usa dd/mm/aa");
-          ContentValues v=new ContentValues(); v.put("tipo",tipo.getSelectedItemPosition()); v.put("monto",cent);
-          v.put("categoria",(String)cat.getSelectedItem()); v.put("nota",nota.getText().toString().trim()); v.put("fecha",fechaIso);
+          int tipoSel=tipo.getSelectedItemPosition();
+          String catSel=(String)cat.getSelectedItem();
+          if(!Calculos.categoriaValida(tipoSel,catSel))
+            throw new IllegalArgumentException("Elige una categoría de "+(tipoSel==1?"ingreso":"egreso"));
+          ContentValues v=new ContentValues(); v.put("tipo",tipoSel); v.put("monto",cent);
+          v.put("categoria",catSel); v.put("nota",nota.getText().toString().trim()); v.put("fecha",fechaIso);
           if(m==null) db.insert("movimientos",null,v); else db.update("movimientos",v,"id=?",new String[]{""+m[0]});
           mostrar(); Toast.makeText(this,"Guardado ✅",Toast.LENGTH_SHORT).show();
         }catch(Exception e){ registrarError("guardar movimiento",e);

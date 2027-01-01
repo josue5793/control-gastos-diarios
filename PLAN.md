@@ -56,7 +56,9 @@ Abrir app → (si bloqueo activo) huella/PIN → Inicio (tarjeta de balance)
 | v1.5 | Publicada; captura en teléfono confirmó textos de categorías recortados | Capturas permitidas por defecto (bloqueo opcional en Ajustes), contraste de categorías, fecha visible dd/mm/aa con hoy por defecto (ISO interno), novedades en Actualizaciones, LOGS ver/copiar/enviar |
 | v1.6 | Publicada; prueba en teléfono pendiente | Tarjetas de categorías en 3 columnas × 3 filas, 68 dp, icono y nombre completos en dos líneas, autoajuste de texto y formulario desplazable |
 
-| v1.7 | Publicada como [Release Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.7); prueba en teléfono pendiente | Zona Personalización en Configuración, opciones en tarjetas desplegables categorizadas (estado recordado) y ojo mostrar/ocultar saldo principal persistente |
+| v1.7 | Publicada; prueba en teléfono pendiente | Zona Personalización en Configuración, opciones en tarjetas desplegables categorizadas (estado recordado) y ojo mostrar/ocultar saldo principal persistente |
+
+| v1.8 | Publicada como [Release Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.8); prueba en teléfono pendiente | Categorías propias de ingresos (Sueldo, Ventas, Honorarios, Beca, Reembolso, Intereses, Renta, Capital inicial, Otro ingreso) separadas de egresos, migración automática idempotente de datos existentes y análisis de ingresos por categoría |
 
 Todas comparten la **misma llave de firma**: cada versión instala encima de
 la anterior conservando `gastos.db`. Nunca publicar una actualización firmada
@@ -69,8 +71,11 @@ con una llave distinta ni pedir desinstalar para actualizar.
 - **Fecha ISO `AAAA-MM-DD`** con selector (DatePicker) y validación antes de
   guardar (v1.3): nada de texto libre que haga desaparecer movimientos.
 - **Montos ambiguos se rechazan con aviso**, nunca se adivinan (v1.3).
-- **Categorías fijas** (9, con icono y color): Comida, Transporte, Casa,
-  Salud, Escuela, Trabajo, Ventas, Sueldo, Otro. No editables por ahora.
+- **Categorías fijas por tipo** (v1.8, con icono y color, no editables):
+  egresos Comida, Transporte, Casa, Salud, Escuela, Trabajo, Otro;
+  ingresos Sueldo, Ventas, Honorarios, Beca, Reembolso, Intereses, Renta,
+  Capital inicial, Otro ingreso. Los datos anteriores se migran solos
+  (idempotente; la categoría original queda en la nota si cambia).
 - **CSV solo de salida** (texto compartido); sin importar/restaurar todavía.
 - **Versión única** en `version.properties`; `compilar.sh` sincroniza
   manifiesto, constantes y nombre del APK, corre tests y verifica firma.
@@ -99,8 +104,9 @@ misma versión que el código) y con Release Latest de un solo APK.
 
 ## Pendientes y candidatas (sin construir hasta que Josué lo pida)
 
-1. Prueba en teléfono de v1.7: ojo ocultar/mostrar saldo (persistente al
-   reabrir), Personalización y tarjetas desplegables de Configuración.
+1. Prueba en teléfono de v1.8: categorías propias al registrar ingreso/
+   egreso, migración del historial anterior y análisis de ingresos por
+   categoría (y de paso el ojo de saldo de v1.7).
 2. Confirmación al borrar + «Deshacer» temporal.
 3. Búsqueda/filtros de historial por mes/categoría y carga por páginas.
 4. Importar/restaurar CSV y respaldo a archivo real.

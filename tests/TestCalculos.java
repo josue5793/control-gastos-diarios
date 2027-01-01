@@ -55,6 +55,29 @@ public class TestCalculos{
     eq("$1,234.50",Calculos.dineroVisible(123450,true));
     eq("$\u2022\u2022\u2022\u2022\u2022\u2022",Calculos.dineroVisible(123450,false));
     eq(Calculos.dineroVisible(-500,false),Calculos.dineroVisible(999999,false));
+    // Categorías propias de ingreso separadas de egreso (v1.8)
+    eq(7,Calculos.CATEGORIAS_EGRESO.length);
+    eq(9,Calculos.CATEGORIAS_INGRESO.length);
+    for(String c:Calculos.CATEGORIAS_INGRESO) ok(!Calculos.categoriaValida(0,c));
+    for(String c:Calculos.CATEGORIAS_EGRESO) ok(!Calculos.categoriaValida(1,c));
+    ok(Calculos.categoriaValida(1,"Sueldo")&&Calculos.categoriaValida(1,"Capital inicial"));
+    ok(Calculos.categoriaValida(0,"Comida")&&Calculos.categoriaValida(0,"Trabajo"));
+    // Migración de datos existentes (idempotente, sin perder la original)
+    eq("Sueldo",Calculos.categoriaMigrada(1,"Sueldo"));
+    eq("Ventas",Calculos.categoriaMigrada(1,"Ventas"));
+    eq("Honorarios",Calculos.categoriaMigrada(1,"Trabajo"));
+    eq("Otro ingreso",Calculos.categoriaMigrada(1,"Otro"));
+    eq("Otro ingreso",Calculos.categoriaMigrada(1,"Comida"));
+    eq("Otro",Calculos.categoriaMigrada(0,"Sueldo"));
+    eq("Comida",Calculos.categoriaMigrada(0,"Comida"));
+    eq("Otro ingreso",Calculos.categoriaMigrada(1,null));
+    eq("Otro",Calculos.categoriaMigrada(0,""));
+    eq("Capital inicial",Calculos.categoriaMigrada(1,Calculos.categoriaMigrada(1,"Capital inicial")));
+    eq("Capital inicial · Antes: Otro",Calculos.notaTrasMigracion("Capital inicial","Otro","Otro ingreso"));
+    eq("Antes: Comida",Calculos.notaTrasMigracion("","Comida","Otro ingreso"));
+    eq("Sin cambio",Calculos.notaTrasMigracion("Sin cambio","Sueldo","Sueldo"));
+    eq("Capital inicial · Antes: Otro",
+       Calculos.notaTrasMigracion("Capital inicial · Antes: Otro","Otro","Otro ingreso"));
     System.out.println("TESTS_OK "+n+"/"+n);
   }
 }

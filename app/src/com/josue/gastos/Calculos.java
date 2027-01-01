@@ -1,6 +1,40 @@
 package com.josue.gastos;
 import java.util.*;
 public class Calculos {
+  // Categorías separadas por tipo (v1.8): ingresos con las suyas propias.
+  public static final String[] CATEGORIAS_EGRESO=
+    {"Comida","Transporte","Casa","Salud","Escuela","Trabajo","Otro"};
+  public static final String[] CATEGORIAS_INGRESO=
+    {"Sueldo","Ventas","Honorarios","Beca","Reembolso","Intereses","Renta","Capital inicial","Otro ingreso"};
+  public static String[] categoriasDe(int tipo){ return tipo==1?CATEGORIAS_INGRESO:CATEGORIAS_EGRESO; }
+  public static boolean categoriaValida(int tipo,String cat){
+    if(cat==null) return false;
+    for(String c:categoriasDe(tipo)) if(c.equals(cat)) return true;
+    return false;
+  }
+  /**
+   * Migración v1.8 de datos existentes: cada movimiento queda en una
+   * categoría válida para su tipo. Sueldo/Ventas ya eran de ingreso y se
+   * conservan; Trabajo (ingreso) pasa a Honorarios; Otro (ingreso) a
+   * Otro ingreso; cualquier categoría del otro tipo o desconocida cae en
+   * Otro / Otro ingreso. Idempotente: aplicarla dos veces no cambia nada.
+   */
+  public static String categoriaMigrada(int tipo,String cat){
+    if(categoriaValida(tipo,cat)) return cat;
+    if(tipo==1){
+      if("Trabajo".equals(cat)) return "Honorarios";
+      return "Otro ingreso";
+    }
+    return "Otro";
+  }
+  /** Si la migración cambia la categoría, conserva la original en la nota. */
+  public static String notaTrasMigracion(String nota,String catOriginal,String catNueva){
+    String n=nota==null?"":nota.trim();
+    if(catOriginal==null||catOriginal.isEmpty()||catOriginal.equals(catNueva)) return n;
+    String marca="Antes: "+catOriginal;
+    if(n.contains(marca)) return n;
+    return n.isEmpty()?marca:n+" · "+marca;
+  }
   public static long balance(List<long[]> movs){ long b=0; for(long[] m:movs) b+= m[0]==1? m[1] : -m[1]; return b; }
 
   /** Formatea centavos como $1,234.50 / -$1,234.50 (separador de miles). */
