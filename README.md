@@ -9,12 +9,12 @@ que consulta GitHub Releases.
 - **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código; nunca datos)
 - **Descargas:** https://github.com/josue5793/control-gastos-diarios/releases
 - **Paquete:** `com.josue.gastos` · Android 8.0+ (API 26) · Java 17, sin Gradle, sin Kotlin, sin AndroidX
-- **Versión actual:** v1.6 (versionCode 7), ver `version.properties` · **Release Latest:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.6
+- **Versión actual:** v1.7 (versionCode 8), ver `version.properties` · **Release Latest:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.7
 
 ## Documentación
 
 - [PLAN.md](PLAN.md) — propósito, filosofía, flujo de trabajo, decisiones y pendientes.
-- [INFORME-TECNICO.md](INFORME-TECNICO.md) — informe técnico vigente (hasta v1.6): arquitectura, datos, seguridad, actualizador, tests y limitaciones.
+- [INFORME-TECNICO.md](INFORME-TECNICO.md) — informe técnico vigente (hasta v1.7): arquitectura, datos, seguridad, actualizador, tests y limitaciones.
 - [INFORME-TECNICO-v1.2.md](INFORME-TECNICO-v1.2.md) — informe histórico de la v1.2 (foto de ese momento; varias limitaciones ahí ya se corrigieron en v1.3).
 
 ## Historial de versiones
@@ -31,7 +31,8 @@ los datos, sin desinstalar.
 | v1.3 | 4 | 1 ene 2027 | Montos sin ambigüedad, separador de miles, selector de fecha, backoff de PIN, respaldo sin datos, versión única | [v1.3](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.3) |
 | v1.4 | 5 | 1 ene 2027 | Nuevo icono de Josué (moneda dorada `$` sobre azul), todas las densidades + adaptativo | [v1.4](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.4) |
 | v1.5 | 6 | 1 ene 2027 | Capturas permitidas (bloqueo opcional en Ajustes), contraste de categorías, fecha dd/mm/aa, novedades en Actualizaciones, LOGS copiar/enviar | [v1.5](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.5) |
-| v1.6 | 7 | 1 ene 2027 | Tarjetas de categorías corregidas: 3 columnas, icono y nombre completos sin recortes | [v1.6 Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.6) |
+| v1.6 | 7 | 1 ene 2027 | Tarjetas de categorías corregidas: 3 columnas, icono y nombre completos sin recortes | [v1.6](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.6) |
+| v1.7 | 8 | 1 ene 2027 | Personalización en Configuración, tarjetas desplegables por categoría, ojo mostrar/ocultar saldo | [v1.7 Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.7) |
 
 ## MVP 1.0 (1 ene 2027)
 - Inicio: balance de hoy y del mes, ingresos/egresos, movimientos de hoy.
@@ -86,6 +87,12 @@ los datos, sin desinstalar.
 - El formulario del diálogo ahora tiene desplazamiento vertical para que las tarjetas más altas no empujen nota, fecha ni botones fuera de pantallas pequeñas.
 - Misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.5 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones. Tests 41/41.
 
+## v1.7 (1 ene 2027) — Personalización, desplegables y ojo de saldo
+- 🎨 Nueva zona **Personalización** en Configuración: mostrar/ocultar el saldo de la ventana principal y elegir si al ocultarlo también se ocultan ingresos, egresos y balance de hoy.
+- 🗂️ **Configuración en tarjetas desplegables** por categoría: Personalización, Seguridad, Actualizaciones, LOGS de errores y Datos. Toca el encabezado (▸/▾) para abrir o cerrar; la app recuerda qué tarjetas dejaste abiertas.
+- 👁️ **Ojo en la ventana principal** junto a «Balance del mes»: un toque oculta el saldo (`$••••••`, sin revelar monto ni signo) y otro lo muestra. La elección es **persistente** (se recuerda al cerrar y reabrir) y es la misma del interruptor en Personalización.
+- Misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.6 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones. Tests 44/44.
+
 ## Privacidad y seguridad (resumen)
 
 - Sin cuenta, sin servidor propio, sin analítica, sin publicidad, sin rastreadores.
@@ -108,12 +115,12 @@ cd ~/workspace/control-gastos
 # Verificación manual opcional:
 export PATH=$HOME/workspace/android-tools/jdk17/bin:$PATH
 BT=~/workspace/android-tools/sdk/build-tools/34.0.0
-$BT/apksigner verify --verbose --print-certs gastos-diarios-1.6.apk
-$BT/aapt2 dump badging gastos-diarios-1.6.apk | head -1
-sha256sum gastos-diarios-1.6.apk
+$BT/apksigner verify --verbose --print-certs gastos-diarios-1.7.apk
+$BT/aapt2 dump badging gastos-diarios-1.7.apk | head -1
+sha256sum gastos-diarios-1.7.apk
 ```
 
-Tests: `tests/TestCalculos.java` (41/41 en v1.6; los ejecuta `compilar.sh`).
+Tests: `tests/TestCalculos.java` (44/44 en v1.7; los ejecuta `compilar.sh`).
 
 ## Publicación (disciplina de release)
 
@@ -125,5 +132,5 @@ Tests: `tests/TestCalculos.java` (41/41 en v1.6; los ejecuta `compilar.sh`).
 
 ## Pendiente
 
-- Prueba en teléfono de v1.6: actualizar encima (o vía actualizador), abrir Registrar/Editar y confirmar icono + nombre completos en las 9 tarjetas de categorías, guardar un movimiento y verificar datos intactos.
+- Prueba en teléfono de v1.7: actualizar encima (o vía actualizador), tocar el ojo 👁️ para ocultar/mostrar el saldo, cerrar y reabrir para confirmar que se recuerda, y abrir/cerrar las tarjetas desplegables de Configuración (incluida la nueva Personalización).
 - Mejoras candidatas (sin construir hasta que Josué lo pida): confirmación + deshacer al borrar, búsqueda/filtros en historial, importar/restaurar CSV, cifrado de la BD con AndroidKeyStore. Ver [PLAN.md](PLAN.md).

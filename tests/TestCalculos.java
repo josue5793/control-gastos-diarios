@@ -51,6 +51,10 @@ public class TestCalculos{
     catch(IllegalArgumentException esperado){}
     n++; try{ Calculos.fechaIsoDesdeVisible("2027-01-01"); throw new AssertionError("debió rechazar ISO como visible"); }
     catch(IllegalArgumentException esperado){}
+    // Ojo mostrar/ocultar saldo (v1.7): oculto no revela monto ni signo
+    eq("$1,234.50",Calculos.dineroVisible(123450,true));
+    eq("$\u2022\u2022\u2022\u2022\u2022\u2022",Calculos.dineroVisible(123450,false));
+    eq(Calculos.dineroVisible(-500,false),Calculos.dineroVisible(999999,false));
     System.out.println("TESTS_OK "+n+"/"+n);
   }
 }

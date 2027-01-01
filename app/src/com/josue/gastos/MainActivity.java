@@ -29,9 +29,9 @@ public class MainActivity extends Activity {
   static final String URL_RELEASES="https://api.github.com/repos/josue5793/control-gastos-diarios/releases/latest";
   static final String[] CATS={"Comida","Transporte","Casa","Salud","Escuela","Trabajo","Ventas","Sueldo","Otro"};
   static final String NOVEDADES=
-    "• Tarjetas de categorías corregidas: icono y nombre completos, sin textos recortados.\n"+
-    "• Categorías en 3 columnas con tarjetas más altas y legibles en el teléfono.\n"+
-    "• Se mantienen capturas permitidas, fecha dd/mm/aa y LOGS de la v1.5.";
+    "• Nueva zona de Personalización en Configuración.\n"+
+    "• Configuración organizada en tarjetas desplegables por categoría.\n"+
+    "• Ojo en la ventana principal para mostrar u ocultar el saldo (se recuerda tu elección).";
   static final int AZUL=0xFF2E6BC4, VERDE=0xFF1E9E6A, ROJO=0xFFE05252, TEXTO=0xFF16324F, GRIS=0xFF5B7186;
 
   protected void onCreate(Bundle b){ super.onCreate(b);
@@ -57,6 +57,14 @@ public class MainActivity extends Activity {
   void aplicarCapturas(){
     if(capturasBloqueadas()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
     else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  }
+
+  /** Ojo del saldo principal (v1.7): persistente en ajustes. */
+  boolean saldoVisible(){ return prefs.getBoolean("saldo_visible",true); }
+  boolean ocultarDetalleSaldo(){ return prefs.getBoolean("ocultar_detalle_saldo",true); }
+  String dineroPrincipal(long centavos){ return Calculos.dineroVisible(centavos,saldoVisible()); }
+  String dineroDetalle(long centavos){
+    return Calculos.dineroVisible(centavos,saldoVisible()||!ocultarDetalleSaldo());
   }
 
   // ---------- LOGS de errores (locales, copiar/enviar) ----------
@@ -193,9 +201,23 @@ public class MainActivity extends Activity {
     g.setCornerRadius(dp(28)); g.setStroke(dp(1),0xFF9CC4F2); card.setBackground(g);
     LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.bottomMargin=dp(14); card.setLayoutParams(cp);
     card.addView(texto("💳  GASTOS DIARIOS",14,AZUL,true));
-    card.addView(texto("Balance del mes",14,GRIS,false));
-    card.addView(texto(Calculos.dinero(tm[2]),38,tm[2]>=0?TEXTO:ROJO,true));
-    card.addView(texto("⬆ "+Calculos.dinero(tm[0])+"    ⬇ "+Calculos.dinero(tm[1])+"    Hoy: "+Calculos.dinero(th[2]),15,TEXTO,false));
+    LinearLayout filaSaldo=new LinearLayout(this); filaSaldo.setGravity(Gravity.CENTER_VERTICAL);
+    filaSaldo.addView(texto("Balance del mes",14,GRIS,false),new LinearLayout.LayoutParams(0,-2,1));
+    Button ojo=new Button(this);
+    ojo.setText(saldoVisible()?"👁️":"🙈"); ojo.setTextSize(20); ojo.setAllCaps(false);
+    ojo.setBackgroundColor(Color.TRANSPARENT); ojo.setMinWidth(0); ojo.setMinimumWidth(0);
+    ojo.setPadding(dp(10),dp(2),dp(2),dp(2));
+    ojo.setContentDescription(saldoVisible()?"Ocultar saldo":"Mostrar saldo");
+    ojo.setOnClickListener(v->{
+      boolean nuevo=!saldoVisible();
+      prefs.edit().putBoolean("saldo_visible",nuevo).apply();
+      Toast.makeText(this,nuevo?"Saldo visible 👁️":"Saldo oculto 🙈",Toast.LENGTH_SHORT).show();
+      mostrar();
+    });
+    filaSaldo.addView(ojo,new LinearLayout.LayoutParams(dp(56),dp(44)));
+    card.addView(filaSaldo);
+    card.addView(texto(dineroPrincipal(tm[2]),38,!saldoVisible()||tm[2]>=0?TEXTO:ROJO,true));
+    card.addView(texto("⬆ "+dineroDetalle(tm[0])+"    ⬇ "+dineroDetalle(tm[1])+"    Hoy: "+dineroDetalle(th[2]),15,TEXTO,false));
     contenido.addView(card);
     LinearLayout rapido=new LinearLayout(this);
     Button bEgr=boton("⬇  Egreso",ROJO); bEgr.setTextSize(18); bEgr.setOnClickListener(v->formulario(null,0));
@@ -350,9 +372,52 @@ public class MainActivity extends Activity {
     sw.setOnCheckedChangeListener((v,checked)->alCambiar.accept(checked));
     h.addView(sw); return sw;
   }
+  /** Tarjeta desplegable de Configuración (v1.7): encabezado tocable con
+      chevron; el estado abierto/cerrado se recuerda en ajustes. Devuelve
+      el cuerpo donde van las opciones de la categoría. */
+  LinearLayout tarjetaDesplegable(String clave,String titulo,boolean abiertaPorDefecto){
+    LinearLayout card=tarjeta();
+    LinearLayout cuerpo=new LinearLayout(this); cuerpo.setOrientation(LinearLayout.VERTICAL);
+    boolean abierta=prefs.getBoolean("ajustes_abierto_"+clave,abiertaPorDefecto);
+    cuerpo.setVisibility(abierta?View.VISIBLE:View.GONE);
+    Button cabecera=new Button(this);
+    cabecera.setAllCaps(false); cabecera.setTextSize(17); cabecera.setTextColor(TEXTO);
+    cabecera.setTypeface(Typeface.DEFAULT_BOLD); cabecera.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+    cabecera.setBackgroundColor(Color.TRANSPARENT);
+    cabecera.setMinHeight(0); cabecera.setMinimumHeight(0);
+    cabecera.setPadding(0,dp(4),0,dp(4));
+    cabecera.setText(titulo+"   "+(abierta?"▾":"▸"));
+    cabecera.setContentDescription(titulo+(abierta?", desplegada":", contraída"));
+    cabecera.setOnClickListener(v->{
+      boolean nueva=cuerpo.getVisibility()!=View.VISIBLE;
+      cuerpo.setVisibility(nueva?View.VISIBLE:View.GONE);
+      cabecera.setText(titulo+"   "+(nueva?"▾":"▸"));
+      cabecera.setContentDescription(titulo+(nueva?", desplegada":", contraída"));
+      prefs.edit().putBoolean("ajustes_abierto_"+clave,nueva).apply();
+    });
+    card.addView(cabecera,new LinearLayout.LayoutParams(-1,dp(48)));
+    card.addView(cuerpo);
+    contenido.addView(card);
+    return cuerpo;
+  }
   void ajustes(){
     contenido.addView(texto("⚙️ Configuración",20,TEXTO,true));
-    LinearLayout seg=tarjeta(); seg.addView(texto("🔐 Seguridad",17,TEXTO,true));
+    LinearLayout per=tarjetaDesplegable("personalizacion","🎨 Personalización",true);
+    per.addView(texto("Cómo se ve tu ventana principal. El ojo 👁️ de Inicio hace lo mismo que el primer interruptor.",14,GRIS,false));
+    LinearLayout filaSaldoVis=new LinearLayout(this);
+    interruptorEn(filaSaldoVis,"Mostrar saldo en la ventana principal",saldoVisible(),checked->{
+      prefs.edit().putBoolean("saldo_visible",checked).apply();
+      Toast.makeText(this,checked?"Saldo visible 👁️":"Saldo oculto 🙈",Toast.LENGTH_SHORT).show();
+    });
+    per.addView(filaSaldoVis);
+    LinearLayout filaDetalle=new LinearLayout(this);
+    interruptorEn(filaDetalle,"Al ocultar el saldo, ocultar también ingresos, egresos y hoy",
+      ocultarDetalleSaldo(),
+      checked->prefs.edit().putBoolean("ocultar_detalle_saldo",checked).apply());
+    per.addView(filaDetalle);
+    per.addView(texto("Tu elección se recuerda aunque cierres la app. Los movimientos de hoy siguen visibles en la lista.",13,GRIS,false));
+
+    LinearLayout seg=tarjetaDesplegable("seguridad","🔐 Seguridad",true);
     boolean tienePin=prefs.contains("pin_hash");
     seg.addView(texto(tienePin?"PIN configurado. Al abrir se pedirá huella (si el equipo la tiene) o tu PIN."
                                 :"Sin PIN todavía. Configura un PIN para poder activar el bloqueo.",14,GRIS,false));
@@ -374,9 +439,8 @@ public class MainActivity extends Activity {
     seg.addView(texto("Por defecto las capturas están permitidas. Activa esto solo si quieres impedirlas.",13,GRIS,false));
     Button btnPin=boton(tienePin?"Cambiar PIN":"Configurar PIN",AZUL);
     btnPin.setOnClickListener(v->dialogoPin()); seg.addView(btnPin);
-    contenido.addView(seg);
 
-    LinearLayout act=tarjeta(); act.addView(texto("⬆️ Actualizaciones",17,TEXTO,true));
+    LinearLayout act=tarjetaDesplegable("actualizaciones","⬆️ Actualizaciones",false);
     act.addView(texto("Versión instalada: "+VERSION,15,TEXTO,false));
     act.addView(texto("Novedades de esta versión (v"+VERSION+"):",14,TEXTO,true));
     act.addView(texto(NOVEDADES,14,GRIS,false));
@@ -390,9 +454,8 @@ public class MainActivity extends Activity {
     Button btnBuscar=boton("Buscar actualización ahora",VERDE);
     btnBuscar.setOnClickListener(v->buscarActualizacion(true)); act.addView(btnBuscar);
     act.addView(texto("Se revisa GitHub Releases (josue5793/control-gastos-diarios, público). Solo código, sin tus datos.",13,GRIS,false));
-    contenido.addView(act);
 
-    LinearLayout logsCard=tarjeta(); logsCard.addView(texto("🧾 LOGS de errores",17,TEXTO,true));
+    LinearLayout logsCard=tarjetaDesplegable("logs","🧾 LOGS de errores",false);
     String logs=leerLogs();
     logsCard.addView(texto(logs.isEmpty()?"Sin errores registrados. ✅"
       :"Hay errores registrados ("+Math.max(1,logs.length()/1024)+" KB). Puedes verlos, copiarlos o enviarlos.",14,GRIS,false));
@@ -408,12 +471,10 @@ public class MainActivity extends Activity {
       filaLogs.addView(b,lp);
     }
     logsCard.addView(filaLogs);
-    contenido.addView(logsCard);
 
-    LinearLayout datos=tarjeta(); datos.addView(texto("🗂️ Datos",17,TEXTO,true));
+    LinearLayout datos=tarjetaDesplegable("datos","🗂️ Datos",false);
     datos.addView(texto("Movimientos guardados: "+leer("",null).size()+" · Datos locales en este teléfono, sin cuenta ni servidor.",14,GRIS,false));
     Button btnCsv=boton("Exportar CSV",AZUL); btnCsv.setOnClickListener(v->exportar()); datos.addView(btnCsv);
-    contenido.addView(datos);
     contenido.addView(texto("Gastos Diarios v"+VERSION,13,GRIS,false));
   }
   void interruptorEn(LinearLayout padre,String etiqueta,boolean valor,java.util.function.Consumer<Boolean> alCambiar){

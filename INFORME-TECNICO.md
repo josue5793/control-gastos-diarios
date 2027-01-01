@@ -1,8 +1,8 @@
-# Informe técnico — Control Gastos Diarios (v1.0–v1.6)
+# Informe técnico — Control Gastos Diarios (v1.0–v1.7)
 
-**Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 1.6 (versionCode 7) · **Paquete:** `com.josue.gastos`
+**Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 1.7 (versionCode 8) · **Paquete:** `com.josue.gastos`
 **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código)
-**Releases:** https://github.com/josue5793/control-gastos-diarios/releases · **Latest v1.6:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.6
+**Releases:** https://github.com/josue5793/control-gastos-diarios/releases · **Latest v1.7:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.7
 
 Informe elaborado leyendo el código fuente real, verificando los APK y
 re-ejecutando los tests. Sustituye como documento vigente al
@@ -23,15 +23,15 @@ consulta GitHub Releases. Propósito, filosofía y prioridades en
 
 | Dato | Valor |
 |---|---|
-| APK v1.6 | `gastos-diarios-1.6.apk`, 411,211 bytes |
-| SHA-256 del APK v1.6 | `23151d35041d3e71fc06a724cb7b7d4c4f23c58ef60f5e78e73c7028461625d3` |
-| Certificado de firma (SHA-256) | `32a21b695368d6498d36c571f9e1b3629cccee6edb468bc951abfba1b70bbb92` (idéntico en v1.0–v1.6) |
+| APK v1.7 | `gastos-diarios-1.7.apk`, 415,307 bytes |
+| SHA-256 del APK v1.7 | `b4388a002190657124fb06df93f674feb9d570c2698a6036ab56e9d0f4456073` |
+| Certificado de firma (SHA-256) | `32a21b695368d6498d36c571f9e1b3629cccee6edb468bc951abfba1b70bbb92` (idéntico en v1.0–v1.7) |
 | Titular del certificado | CN=Josue Hernandez, O=Personal, C=MX (autofirmado) |
 | Android mínimo / objetivo / compilación | API 26 (Android 8.0) / API 34 / API 34 |
 | Lenguaje | Java 17, sin Kotlin, sin AndroidX, sin Gradle, sin dependencias |
 | Código propio | 853 líneas Java (4 clases) + 56 de tests + script de build e icono |
 | Permisos | 3: `INTERNET`, `REQUEST_INSTALL_PACKAGES`, `USE_BIOMETRIC` |
-| Tests | 41/41 (los ejecuta `compilar.sh`) |
+| Tests | 44/44 (los ejecuta `compilar.sh`) |
 | Animaciones | Ninguna (por decisión de Josué desde v1.2) |
 
 ### Historial completo
@@ -45,15 +45,16 @@ consulta GitHub Releases. Propósito, filosofía y prioridades en
 | v1.4 | 5 | 407,115 | `04e47eb4ea22f171d1c9a971780e0f7c6cceeee2c51dbcf06ddb3e1647db5f88` | Icono de Josué, todas las densidades + adaptativo |
 | v1.5 | 6 | 411,211 | `88c5a84615861eb118620ee59e4661f9f0a91e6dccd2a5bcc5247ba8e9e35a25` | Capturas permitidas/bloqueo opcional, contraste chips, fecha dd/mm/aa, novedades, LOGS |
 | v1.6 | 7 | 411,211 | `23151d35041d3e71fc06a724cb7b7d4c4f23c58ef60f5e78e73c7028461625d3` | Tarjetas de categorías 3×3, icono y nombre completos sin recortes |
+| v1.7 | 8 | 415,307 | `b4388a002190657124fb06df93f674feb9d570c2698a6036ab56e9d0f4456073` | Personalización, tarjetas desplegables de Configuración, ojo de saldo persistente |
 
-Las seis comparten certificado de firma (verificado por digest en cada
+Las siete comparten certificado de firma (verificado por digest en cada
 APK): cada versión instala encima de la anterior conservando datos.
 
-Releases publicadas: v1.0–v1.6 (Latest en su momento, un APK por release).
-La v1.6 es la **Release Latest**
-(https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.6),
-con asset único `gastos-diarios-1.6.apk`. Solo queda pendiente la prueba
-en el teléfono de Josué de las tarjetas corregidas.
+Releases publicadas: v1.0–v1.7 (Latest en su momento, un APK por release).
+La v1.7 es la **Release Latest**
+(https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.7),
+con asset único `gastos-diarios-1.7.apk`. Solo queda pendiente la prueba
+en el teléfono de Josué del ojo de saldo y las tarjetas desplegables.
 
 ---
 
@@ -364,27 +365,45 @@ Corrección en `MainActivity.formulario()` / `pintarChips()`:
   empujan nota, fecha ni botones fuera de pantallas pequeñas.
 - Sin cambios de datos, firma ni flujo: instala encima de v1.5.
 
+## 8.3 v1.7 — Personalización, desplegables y ojo de saldo
+
+- **Personalización** (nueva primera categoría de Configuración):
+  interruptor «Mostrar saldo en la ventana principal» e interruptor
+  «Al ocultar el saldo, ocultar también ingresos, egresos y hoy»
+  (activado por defecto). Preferencias `saldo_visible` (defecto `true`) y
+  `ocultar_detalle_saldo` (defecto `true`) en SharedPreferences `ajustes`.
+- **Tarjetas desplegables**: `MainActivity.tarjetaDesplegable(clave, título,
+  abiertaPorDefecto)` crea encabezado tocable con chevron ▸/▾ y cuerpo
+  `VISIBLE/GONE` sin animación. Categorías: Personalización y Seguridad
+  abiertas por defecto; Actualizaciones, LOGS y Datos cerradas. El estado
+  se persiste por categoría (`ajustes_abierto_<clave>`).
+- **Ojo en Inicio**: botón 👁️/🙈 junto a «Balance del mes» con descripción
+  de accesibilidad; alterna `saldo_visible` y repinta. Oculto, el balance
+  se muestra `$••••••` vía `Calculos.dineroVisible(centavos, visible)`
+  (sin monto ni signo; con tests) y el detalle ingresos/egresos/hoy se
+  enmascara igual si `ocultar_detalle_saldo` está activo. La lista de
+  movimientos de hoy no cambia.
+- Sin cambios de datos ni firma: instala encima de v1.6.
+
 ## 9. Tests y verificación
 
-- `tests/TestCalculos.java`: **41/41** en v1.6 (33/33 en v1.3/v1.4; +8 de fecha dd/mm/aa), ejecutados
+- `tests/TestCalculos.java`: **44/44** en v1.7 (41/41 en v1.6; +3 del ojo de saldo), ejecutados
   por `compilar.sh`. Cubren balance, formato con miles (positivo/negativo),
   parseo (`1,500`, `150,50`, `150.50`, `$1,234.50`, `-$1,234.50`) y rechazos
   ambiguos, escape CSV, comparación de versiones, PIN (validez, hash) y
   backoff (`Seguridad.esperaPinSegundos()`).
-- Verificado sobre los APK v1.5 y v1.6 (y en su momento v1.0–v1.4): paquete, versionCode/Name (desde
+- Verificado sobre los APK v1.6 y v1.7 (y en su momento v1.0–v1.5): paquete, versionCode/Name (desde
   v1.1), firma válida y certificado idéntico; SHA-256 de la tabla §1.
 - **No hay** tests de interfaz, base de datos, biometría ni actualizador:
   esas rutas solo se validan en el teléfono real.
-- **Pendiente de prueba en campo (Josué)**: v1.6 encima de v1.5 (o vía
-  actualizador), abrir Registrar/Editar y confirmar icono + nombre
-  completos en las 9 tarjetas, guardar y verificar datos intactos. La
-  geometría se verificó por cálculo en anchos de 320/360/411 dp, pero
-  hasta esa prueba «construida y publicada» no es «verificada en su
-  teléfono».
+- **Pendiente de prueba en campo (Josué)**: v1.7 encima de v1.6 (o vía
+  actualizador), ojo ocultar/mostrar saldo y persistencia al reabrir,
+  Personalización y desplegables de Configuración. Hasta esa prueba
+  «construida y publicada» no es «verificada en su teléfono».
 
 ---
 
-## 10. Limitaciones conocidas (código v1.6)
+## 10. Limitaciones conocidas (código v1.7)
 
 ### Funcionales
 1. **Borrar sin confirmación ni deshacer**: un toque en «Borrar» elimina al instante.

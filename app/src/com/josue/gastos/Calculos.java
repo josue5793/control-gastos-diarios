@@ -120,5 +120,10 @@ public class Calculos {
     return String.format("%04d-%02d-%02d",anio,mes,dia);
   }
 
+  /** Saldo principal visible u oculto con el ojo (v1.7): oculto no revela monto ni signo. */
+  public static String dineroVisible(long centavos,boolean visible){
+    return visible?dinero(centavos):"$\u2022\u2022\u2022\u2022\u2022\u2022";
+  }
+
   public static String csvEscape(String s){ return "\""+s.replace("\"","\"\"")+"\""; }
 }
