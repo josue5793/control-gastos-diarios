@@ -24,7 +24,7 @@ public class MainActivity extends Activity {
   SQLiteDatabase db; LinearLayout contenido; TextView titulo;
   String pantalla="inicio";
   SharedPreferences prefs; boolean desbloqueado=false, autenticando=false, omitirBloqueo=false, interfazCreada=false;
-  static final String VERSION="1.1"; static final int VERSION_CODE=2;
+  static final String VERSION="1.2"; static final int VERSION_CODE=3;
   static final String URL_RELEASES="https://api.github.com/repos/josue5793/control-gastos-diarios/releases/latest";
   static final String[] CATS={"Comida","Transporte","Casa","Salud","Escuela","Trabajo","Ventas","Sueldo","Otro"};
   static final int AZUL=0xFF2E6BC4, VERDE=0xFF1E9E6A, ROJO=0xFFE05252, TEXTO=0xFF16324F, GRIS=0xFF5B7186;
@@ -91,8 +91,24 @@ public class MainActivity extends Activity {
     contenido.addView(c);
   }
   void inicio(){
-    bloqueBalance("BALANCE DE HOY",leer("WHERE fecha=?",new String[]{hoy()}));
-    bloqueBalance("BALANCE DEL MES",leer("WHERE substr(fecha,1,7)=?",new String[]{hoy().substring(0,7)}));
+    long[] th=totales(leer("WHERE fecha=?",new String[]{hoy()}));
+    long[] tm=totales(leer("WHERE substr(fecha,1,7)=?",new String[]{hoy().substring(0,7)}));
+    LinearLayout card=new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL); card.setPadding(dp(22),dp(20),dp(22),dp(20));
+    GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFFDCEEFF,0xFFB9D9FF,0xFFF4F8FF});
+    g.setCornerRadius(dp(28)); g.setStroke(dp(1),0xFF9CC4F2); card.setBackground(g);
+    LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2); cp.bottomMargin=dp(14); card.setLayoutParams(cp);
+    card.addView(texto("💳  GASTOS DIARIOS",14,AZUL,true));
+    card.addView(texto("Balance del mes",14,GRIS,false));
+    card.addView(texto(Calculos.dinero(tm[2]),38,tm[2]>=0?TEXTO:ROJO,true));
+    card.addView(texto("⬆ "+Calculos.dinero(tm[0])+"    ⬇ "+Calculos.dinero(tm[1])+"    Hoy: "+Calculos.dinero(th[2]),15,TEXTO,false));
+    contenido.addView(card);
+    LinearLayout rapido=new LinearLayout(this);
+    Button bEgr=boton("⬇  Egreso",ROJO); bEgr.setTextSize(18); bEgr.setOnClickListener(v->formulario(null,0));
+    Button bIng=boton("⬆  Ingreso",VERDE); bIng.setTextSize(18); bIng.setOnClickListener(v->formulario(null,1));
+    LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(60),1); bp.rightMargin=dp(8);
+    rapido.addView(bEgr,bp); rapido.addView(bIng,new LinearLayout.LayoutParams(0,dp(60),1));
+    LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2); rp.bottomMargin=dp(14); rapido.setLayoutParams(rp);
+    contenido.addView(rapido);
     contenido.addView(texto("Movimientos de hoy",18,TEXTO,true));
     List<Object[]> ms=leer("WHERE fecha=?",new String[]{hoy()});
     if(ms.isEmpty()) contenido.addView(texto("Sin movimientos hoy. Toca ＋ Registrar.",15,GRIS,false));
@@ -105,9 +121,20 @@ public class MainActivity extends Activity {
     for(Object[] m:ms) fila(m);
   }
   String icono(String cat){ switch(cat){case "Comida":return "🍔";case "Transporte":return "🚗";case "Casa":return "🏠";case "Salud":return "💊";case "Escuela":return "🎓";case "Trabajo":return "💼";case "Ventas":return "🛒";case "Sueldo":return "💵";default:return "📌";} }
+  int colorCat(String cat){ switch(cat){case "Comida":return 0xFFF2994A;case "Transporte":return 0xFF2E6BC4;case "Casa":return 0xFF9B51E0;case "Salud":return 0xFFE05252;case "Escuela":return 0xFF00A8A8;case "Trabajo":return 0xFF5B7186;case "Ventas":return 0xFF1E9E6A;case "Sueldo":return 0xFF27AE60;default:return 0xFFF2C94C;} }
+  class DonaView extends View{ Map<String,Long> datos; DonaView(Map<String,Long> d){super(MainActivity.this);datos=d;}
+    protected void onDraw(Canvas cv){ super.onDraw(cv); long total=0; for(long v:datos.values())total+=v;
+      Paint pt=new Paint(Paint.ANTI_ALIAS_FLAG); pt.setStyle(Paint.Style.STROKE); pt.setStrokeWidth(dp(28));
+      RectF r=new RectF(dp(20),dp(20),getWidth()-dp(20),getHeight()-dp(20));
+      if(total==0){pt.setColor(0xFFDCE9F7);cv.drawArc(r,0,360,false,pt);return;}
+      float ini=-90; for(Map.Entry<String,Long> e:datos.entrySet()){float barrido=(float)(360.0*e.getValue()/total);pt.setColor(colorCat(e.getKey()));cv.drawArc(r,ini,barrido,false,pt);ini+=barrido;}
+    } }
   void fila(Object[] m){
     LinearLayout c=tarjeta(); LinearLayout h=new LinearLayout(this); h.setGravity(Gravity.CENTER_VERTICAL);
-    TextView ic=texto(icono((String)m[3]),26,TEXTO,false); ic.setPadding(0,0,dp(12),0); h.addView(ic);
+    TextView ic=texto(icono((String)m[3]),24,TEXTO,false); ic.setGravity(Gravity.CENTER);
+    GradientDrawable gc=new GradientDrawable(); gc.setShape(GradientDrawable.OVAL); gc.setColor(colorCat((String)m[3])&0x33FFFFFF|0x22000000); ic.setBackground(gc);
+    h.addView(ic,new LinearLayout.LayoutParams(dp(48),dp(48)));
+    View esp=new View(this); h.addView(esp,new LinearLayout.LayoutParams(dp(12),1));
     LinearLayout col=new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
     col.addView(texto((String)m[3]+(((String)m[4]).isEmpty()?"":" · "+m[4]),16,TEXTO,true));
     col.addView(texto((String)m[5],13,GRIS,false)); h.addView(col,new LinearLayout.LayoutParams(0,-2,1));
@@ -126,24 +153,36 @@ public class MainActivity extends Activity {
       long v=por.getOrDefault((String)m[3],0L)+(long)m[2]; por.put((String)m[3],v); max=Math.max(max,v);
     }
     if(por.isEmpty()) contenido.addView(texto("Sin egresos este mes.",15,GRIS,false));
+    else { LinearLayout dc=tarjeta(); DonaView dona=new DonaView(por);
+      dc.addView(dona,new LinearLayout.LayoutParams(dp(210),dp(210)));
+      dc.setGravity(Gravity.CENTER_HORIZONTAL); contenido.addView(dc); }
     for(Map.Entry<String,Long> e:por.entrySet()){
       LinearLayout c=tarjeta();
       c.addView(texto(icono(e.getKey())+" "+e.getKey()+"   "+Calculos.dinero(e.getValue()),16,TEXTO,true));
-      View barra=new View(this); GradientDrawable g=new GradientDrawable(); g.setColor(ROJO); g.setCornerRadius(dp(6)); barra.setBackground(g);
+      View barra=new View(this); GradientDrawable g=new GradientDrawable(); g.setColor(colorCat(e.getKey())); g.setCornerRadius(dp(6)); barra.setBackground(g);
       int ancho=(int)((getResources().getDisplayMetrics().widthPixels-dp(80))*(e.getValue()/(double)max));
       barra.setLayoutParams(new LinearLayout.LayoutParams(Math.max(dp(12),ancho),dp(14))); c.addView(barra); contenido.addView(c);
     }
   }
-  void formulario(Object[] m){
+  void formulario(Object[] m){ formulario(m,-1); }
+  void formulario(Object[] m,int tipoPreset){
     LinearLayout f=new LinearLayout(this); f.setOrientation(LinearLayout.VERTICAL); f.setPadding(dp(20),dp(10),dp(20),dp(4));
     Spinner tipo=new Spinner(this); tipo.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"⬇ Egreso","⬆ Ingreso"}));
     EditText monto=new EditText(this); monto.setHint("Monto, ej. 150.50"); monto.setInputType(8194);
     Spinner cat=new Spinner(this); cat.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,CATS));
     EditText nota=new EditText(this); nota.setHint("Nota (opcional)");
     EditText fecha=new EditText(this); fecha.setText(hoy()); fecha.setHint("Fecha AAAA-MM-DD");
+    if(tipoPreset>=0) tipo.setSelection(tipoPreset);
     if(m!=null){ tipo.setSelection((int)m[1]); monto.setText(String.format(Locale.US,"%.2f",(long)m[2]/100.0));
       cat.setSelection(Arrays.asList(CATS).indexOf(m[3])); nota.setText((String)m[4]); fecha.setText((String)m[5]); }
-    f.addView(tipo); f.addView(monto); f.addView(cat); f.addView(nota); f.addView(fecha);
+    f.addView(tipo); f.addView(monto);
+    LinearLayout chips1=new LinearLayout(this), chips2=new LinearLayout(this);
+    for(int i=0;i<CATS.length;i++){ final int idx=i;
+      Button chip=boton(icono(CATS[i])+" "+CATS[i],colorCat(CATS[i])); chip.setTextSize(12);
+      chip.setOnClickListener(v->cat.setSelection(idx));
+      (i<5?chips1:chips2).addView(chip,new LinearLayout.LayoutParams(0,dp(44),1)); }
+    f.addView(chips1); f.addView(chips2);
+    f.addView(cat); f.addView(nota); f.addView(fecha);
     AlertDialog.Builder d=new AlertDialog.Builder(this).setTitle(m==null?"Registrar movimiento":"Editar movimiento").setView(f)
       .setPositiveButton("Guardar",(x,w)->{
         try{ long cent=Calculos.parsearMonto(monto.getText().toString());
@@ -205,9 +244,7 @@ public class MainActivity extends Activity {
     act.addView(filaAct);
     Button btnBuscar=boton("Buscar actualización ahora",VERDE);
     btnBuscar.setOnClickListener(v->buscarActualizacion(true)); act.addView(btnBuscar);
-    act.addView(texto("Se revisa GitHub Releases (josue5793/control-gastos-diarios). "
-      +"Si el repositorio es privado, GitHub no permite descargar sin sesión: "
-      +"para que funcione solo, el repo debe ser público o debe existir un canal público de descarga.",13,GRIS,false));
+    act.addView(texto("Se revisa GitHub Releases (josue5793/control-gastos-diarios, público). Solo código, sin tus datos.",13,GRIS,false));
     contenido.addView(act);
 
     LinearLayout datos=tarjeta(); datos.addView(texto("🗂️ Datos",17,TEXTO,true));

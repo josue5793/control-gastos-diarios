@@ -19,3 +19,13 @@ App Android simple (tema claro, iconos visuales) para registrar ingresos y egres
 ## Compilar
 `./compilar.sh` (JDK 17 + Android build-tools 34 en ~/workspace/android-tools). La llave vive en `privado/` local, nunca en el repo.
 Tests: `tests/TestCalculos.java` (10/10).
+
+## v1.2 (1 ene 2027) — Visual
+- 💳 Inicio tipo **tarjeta bancaria clara** con balance del mes grande, ingresos/egresos y balance de hoy.
+- Botones grandes **⬇ Egreso / ⬆ Ingreso** en inicio: registro en 3 toques (tipo → monto → categoría/guardar).
+- 🎨 **Categorías con color propio** en historial, chips del formulario, barras y gráfica.
+- 📊 Análisis con **gráfica de dona** de egresos del mes + barras de colores por categoría.
+- **Sin animaciones**, por decisión de Josué.
+- Flujo: huella/PIN → balance → registro rápido → historial/análisis → ajustes.
+- Repositorio público (solo código) para que el actualizador descargue solo.
+- Misma llave de firma: instala encima de 1.0/1.1 conservando datos.
