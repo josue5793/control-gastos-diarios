@@ -2,19 +2,19 @@
 
 App Android nativa, simple y personal para registrar ingresos y egresos diarios,
 ver el balance y analizar en qué se va el dinero. Tema claro con colores vivos personalizables, iconos visuales,
-**sin animaciones**, sin cuenta, sin servidor y sin analítica: los datos viven
-solo en el teléfono (SQLite local). La única salida a red es el actualizador,
-que consulta GitHub Releases.
+**sin animaciones**, sin servidor propio y sin analítica: los datos viven
+solo en el teléfono (SQLite local). Salidas a red: el actualizador contra
+GitHub Releases y, solo si inicias sesión, el perfil de Google (nombre/foto).
 
 - **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código; nunca datos)
 - **Descargas:** https://github.com/josue5793/control-gastos-diarios/releases
 - **Paquete:** `com.josue.gastos` · Android 8.0+ (API 26) · Java 17, sin Gradle, sin Kotlin, sin AndroidX
-- **Versión actual:** v2.1 (versionCode 12), ver `version.properties` · **Release Latest:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.1
+- **Versión actual:** v2.2 (versionCode 13), ver `version.properties` · **Release Latest:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.2
 
 ## Documentación
 
 - [PLAN.md](PLAN.md) — propósito, filosofía, flujo de trabajo, decisiones y pendientes.
-- [INFORME-TECNICO.md](INFORME-TECNICO.md) — informe técnico vigente (hasta v2.1): arquitectura, datos, seguridad, actualizador, tests y limitaciones.
+- [INFORME-TECNICO.md](INFORME-TECNICO.md) — informe técnico vigente (hasta v2.2): arquitectura, datos, seguridad, actualizador, tests y limitaciones.
 - [INFORME-TECNICO-v1.2.md](INFORME-TECNICO-v1.2.md) — informe histórico de la v1.2 (foto de ese momento; varias limitaciones ahí ya se corrigieron en v1.3).
 
 ## Historial de versiones
@@ -36,7 +36,8 @@ los datos, sin desinstalar.
 | v1.8 | 9 | 1 ene 2027 | Categorías propias de ingresos separadas de egresos, migración automática de datos, análisis de ingresos por categoría | [v1.8](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.8) |
 | v1.9 | 10 | 1 ene 2027 | Nueva carátula profesional elegante con colores vivos; 6 temas/paletas en Personalización, persistentes y con contraste AA | [v1.9](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.9) |
 | v2.0 | 11 | 1 ene 2027 | Visualización EER de SQLite dentro de la app, solo lectura y sin exponer montos/notas | [v2.0](https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.0) |
-| v2.1 | 12 | 1 ene 2027 | Presupuestos con alerta, meta de ahorro, recurrentes, búsqueda/filtros, importar/restaurar CSV, PDF mensual y categorías personalizadas | [v2.1 Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.1) |
+| v2.1 | 12 | 1 ene 2027 | Presupuestos con alerta, meta de ahorro, recurrentes, búsqueda/filtros, importar/restaurar CSV, PDF mensual y categorías personalizadas | [v2.1](https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.1) |
+| v2.2 | 13 | 1 ene 2027 | Perfil Google (nombre/foto al principio), menú aparte de Ahorro, saldo con fuente/máscara ajustada, encabezado sin leyenda | [v2.2 Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.2) |
 
 ## MVP 1.0 (1 ene 2027)
 - Inicio: balance de hoy y del mes, ingresos/egresos, movimientos de hoy.
@@ -129,9 +130,17 @@ los datos, sin desinstalar.
 - 🏷️ **Categorías personalizadas** de ingreso/egreso con icono y color (Configuración → Categorías personalizadas); aparecen al registrar y en análisis/filtros. No se puede borrar una en uso.
 - 🗄️ Migración **aditiva y segura**: tablas nuevas `presupuestos`, `recurrentes`, `categorias_personalizadas` y `ahorros` con `CREATE TABLE IF NOT EXISTS`; `movimientos` no se toca. Misma llave de firma: instala encima de v2.0 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones. Tests 187/187.
 
+## v2.2 (1 ene 2027) — Perfil Google, menú Ahorro y saldo ajustado
+- 👤 **Iniciar sesión con Google**: elige tu cuenta Google del equipo y autoriza el perfil; tu **nombre y foto aparecen al principio** de la app. También está en Configuración → **Cuenta Google** (cambiar cuenta / cerrar sesión).
+- 🔒 Solo identidad para mostrar: nombre/correo/foto se guardan **en este teléfono** (preferencias + foto local, fuera del respaldo). **No se suben movimientos**, no hay servidor propio y la app sigue funcionando **offline** con el perfil guardado; cerrar sesión no toca tus datos.
+- 🐷 **Ahorro en menú aparte**: nuevo botón **🐷 Ahorro** en la navegación con meta, apartado y lista de apartados del mes. La tarjeta ya no ocupa la ventana principal ni Análisis.
+- 👁️ **Saldo con fuente ajustada**: balance principal a 36 sp con autoajuste en una línea y máscara compacta `$•••.••`; mostrar/ocultar ya no dispara el tamaño ni parte los mini-datos en dos líneas.
+- Encabezado limpio: se quitó la leyenda «Tu dinero, claro cada día · <tema>».
+- Misma llave de firma, mismo SQLite `gastos.db`: instala encima de v2.1 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones. Tests 198/198.
+
 ## Privacidad y seguridad (resumen)
 
-- Sin cuenta, sin servidor propio, sin analítica, sin publicidad, sin rastreadores.
+- Sin servidor propio, sin analítica, sin publicidad, sin rastreadores. La sesión de Google (v2.2) es opcional y solo trae nombre/foto para mostrar; no sincroniza ni sube movimientos.
 - El dinero se guarda en **centavos enteros** en SQLite local (`gastos.db`); el repo público contiene solo código, jamás movimientos.
 - Bloqueo huella/PIN con PIN hasheado con sal, backoff de intentos y re-bloqueo al salir. Capturas permitidas por defecto; `FLAG_SECURE` solo si activas «Bloquear capturas de pantalla» en Ajustes (v1.5).
 - `gastos.db` y las preferencias del PIN quedan **fuera** del respaldo en la nube y de la transferencia entre equipos (reglas en `app/res/xml/`).
@@ -151,12 +160,12 @@ cd ~/workspace/control-gastos
 # Verificación manual opcional:
 export PATH=$HOME/workspace/android-tools/jdk17/bin:$PATH
 BT=~/workspace/android-tools/sdk/build-tools/34.0.0
-$BT/apksigner verify --verbose --print-certs gastos-diarios-2.1.apk
-$BT/aapt2 dump badging gastos-diarios-2.1.apk | head -1
-sha256sum gastos-diarios-2.1.apk
+$BT/apksigner verify --verbose --print-certs gastos-diarios-2.2.apk
+$BT/aapt2 dump badging gastos-diarios-2.2.apk | head -1
+sha256sum gastos-diarios-2.2.apk
 ```
 
-Tests: `tests/TestCalculos.java` (187/187 en v2.1; los ejecuta `compilar.sh`).
+Tests: `tests/TestCalculos.java` (198/198 en v2.2; los ejecuta `compilar.sh`).
 
 ## Publicación (disciplina de release)
 
@@ -168,5 +177,5 @@ Tests: `tests/TestCalculos.java` (187/187 en v2.1; los ejecuta `compilar.sh`).
 
 ## Pendiente
 
-- Prueba en teléfono de v2.1: actualizar encima, poner meta y apartar, poner un presupuesto y registrar un egreso de esa categoría, crear un recurrente vencido, buscar en Historial, importar un CSV de prueba, guardar el PDF mensual y crear una categoría personalizada.
+- Prueba en teléfono de v2.2: actualizar encima, iniciar sesión con Google y ver nombre/foto al principio, cerrar/reabrir sin conexión, abrir el menú 🐷 Ahorro y apartar, y mostrar/ocultar el saldo sin cambio de tamaño.
 - Mejoras candidatas (sin construir hasta que Josué lo pida): confirmación + deshacer al borrar, cifrado de la BD con AndroidKeyStore. Ver [PLAN.md](PLAN.md).

@@ -53,7 +53,8 @@ public class TestCalculos{
     catch(IllegalArgumentException esperado){}
     // Ojo mostrar/ocultar saldo (v1.7): oculto no revela monto ni signo
     eq("$1,234.50",Calculos.dineroVisible(123450,true));
-    eq("$\u2022\u2022\u2022\u2022\u2022\u2022",Calculos.dineroVisible(123450,false));
+    eq("$\u2022\u2022\u2022.\u2022\u2022",Calculos.dineroVisible(123450,false));
+    ok(Calculos.dineroVisible(123450,false).length()<=8);
     eq(Calculos.dineroVisible(-500,false),Calculos.dineroVisible(999999,false));
     // Categorías propias de ingreso separadas de egreso (v1.8)
     eq(7,Calculos.CATEGORIAS_EGRESO.length);
@@ -163,6 +164,17 @@ public class TestCalculos{
     eq(1,csvSinEnc.filas.size()); eq(20000,csvSinEnc.filas.get(0).monto);
     eq("enero 2027",Funciones21.nombreMes("2027-01"));
     eq("diciembre 2026",Funciones21.nombreMes("2026-12"));
+    // v2.2 perfil Google local (solo mostrar nombre/foto, offline)
+    eq("Josué Hernández",PerfilGoogle.nombreVisible(" Josué Hernández ","x@gmail.com"));
+    eq("josue",PerfilGoogle.nombreVisible("","josue@gmail.com"));
+    eq("Gastos Diarios",PerfilGoogle.nombreVisible(null,null));
+    eq("J",PerfilGoogle.inicial("Josué",null));
+    eq("G",PerfilGoogle.inicial(null,null));
+    ok(PerfilGoogle.correoValido("a@b.com")&&!PerfilGoogle.correoValido("a@b"));
+    ok(PerfilGoogle.fotoGoogleValida("https://lh3.googleusercontent.com/a/foto"));
+    ok(!PerfilGoogle.fotoGoogleValida("http://lh3.googleusercontent.com/a/foto"));
+    ok(!PerfilGoogle.fotoGoogleValida("https://ejemplo.com/foto.jpg"));
+    ok(!PerfilGoogle.fotoGoogleValida(null));
     System.out.println("TESTS_OK "+n+"/"+n);
   }
 }

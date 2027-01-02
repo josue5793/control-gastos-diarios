@@ -8,4 +8,5 @@
     <exclude domain="database" path="gastos.db-shm"/>
     <exclude domain="sharedpref" path="ajustes.xml"/>
     <exclude domain="file" path="logs.txt"/>
+    <exclude domain="file" path="perfil_google.jpg"/>
 </full-backup-content>

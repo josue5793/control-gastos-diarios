@@ -13,12 +13,14 @@ diaria, no por estándares de tienda.
 
 ## Filosofía (lo que se dejó fuera a propósito)
 
-- **Cero cuentas, cero nube, cero servidor**: los datos viven solo en el
-  teléfono (SQLite local). Sin analítica, sin publicidad, sin rastreadores.
+- **Cero nube de datos, cero servidor propio**: los movimientos viven solo
+  en el teléfono (SQLite local). Sin analítica ni publicidad. Excepción
+  v2.2: sesión de Google opcional solo para nombre/foto de perfil.
 - **Cero complejidad innecesaria**: sin Gradle, sin Kotlin, sin AndroidX,
   sin dependencias externas; Java 17 y APIs del sistema.
 - **Sin animaciones** (decisión de Josué, v1.2): visual claro y directo.
-- La única red es el actualizador contra GitHub Releases; por eso el repo es
+- La red es el actualizador contra GitHub Releases y el perfil de Google
+  al iniciar sesión; por eso el repo es
   **público** (solo código, nunca datos: con repo privado GitHub responde
   404 sin sesión y la app no puede descargar sola).
 
@@ -66,6 +68,8 @@ Abrir app → (si bloqueo activo) huella/PIN → Inicio (tarjeta de balance)
 
 | v2.1 | Publicada como [Release Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.1); prueba en teléfono pendiente | Presupuestos por categoría con alerta 80/100%, meta de ahorro mensual con apartado/progreso/faltante, recurrentes semanales/quincenales/mensuales automáticos al abrir, búsqueda y filtros en Historial, importar (sin duplicar) y restaurar (reemplaza, con confirmación) CSV, resumen mensual PDF y categorías personalizadas con icono/color; tablas aditivas sin tocar `movimientos` |
 
+| v2.2 | Publicada como [Release Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.2); prueba en teléfono pendiente | Perfil Google opcional (nombre/foto al principio, cacheado offline, sin subir datos), menú aparte 🐷 Ahorro con apartados del mes, saldo 36 sp/máscara compacta sin disparidad al mostrar/ocultar y encabezado sin leyenda |
+
 Todas comparten la **misma llave de firma**: cada versión instala encima de
 la anterior conservando `gastos.db`. Nunca publicar una actualización firmada
 con una llave distinta ni pedir desinstalar para actualizar.
@@ -93,8 +97,11 @@ con una llave distinta ni pedir desinstalar para actualizar.
 - **CSV completo** (v2.1): exportar, importar sin duplicar y restaurar
   reemplazando todo con confirmación; mismo formato en los tres sentidos.
 - **Presupuestos y ahorro** (v2.1): alerta al 80/100% por categoría;
-  meta mensual con apartado en tabla propia (no altera el balance) y
-  balance tras apartado visible.
+  meta mensual con apartado en tabla propia (no altera el balance).
+  Desde v2.2 el ahorro vive en su propio menú 🐷, fuera de Inicio.
+- **Perfil Google** (v2.2): identidad solo para mostrar (nombre/foto),
+  cacheada en el teléfono y fuera del respaldo; nunca sincroniza datos
+  ni es requisito para usar la app offline.
 - **Recurrentes** (v2.1): se generan al abrir la app los vencidos, en
   transacción y avanzando la próxima fecha; sin servicio en segundo plano.
 - **Versión única** en `version.properties`; `compilar.sh` sincroniza
@@ -124,9 +131,8 @@ misma versión que el código) y con Release Latest de un solo APK.
 
 ## Pendientes y candidatas (sin construir hasta que Josué lo pida)
 
-1. Prueba en teléfono de v2.1: meta/apartado, presupuesto con alerta,
-   recurrente vencido, búsqueda/filtros, importar CSV de prueba, PDF
-   mensual y categoría personalizada (y de paso EER v2.0).
+1. Prueba en teléfono de v2.2: login Google con nombre/foto, reapertura
+   offline, menú Ahorro y ojo de saldo sin disparidad de fuente.
 2. Confirmación al borrar + «Deshacer» temporal.
 3. Carga de historial por páginas si crece mucho.
 5. Cifrado de la BD con llave en AndroidKeyStore desbloqueada por biometría

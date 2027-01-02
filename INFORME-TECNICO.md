@@ -1,8 +1,8 @@
-# Informe técnico — Control Gastos Diarios (v1.0–v2.1)
+# Informe técnico — Control Gastos Diarios (v1.0–v2.2)
 
-**Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 2.1 (versionCode 12) · **Paquete:** `com.josue.gastos`
+**Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 2.2 (versionCode 13) · **Paquete:** `com.josue.gastos`
 **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código)
-**Releases:** https://github.com/josue5793/control-gastos-diarios/releases · **Latest v2.1:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.1
+**Releases:** https://github.com/josue5793/control-gastos-diarios/releases · **Latest v2.2:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.2
 
 Informe elaborado leyendo el código fuente real, verificando los APK y
 re-ejecutando los tests. Sustituye como documento vigente al
@@ -23,9 +23,9 @@ consulta GitHub Releases. Propósito, filosofía y prioridades en
 
 | Dato | Valor |
 |---|---|
-| APK v2.1 | `gastos-diarios-2.1.apk`, 439,883 bytes |
-| SHA-256 del APK v2.1 | `fa47a62a18cbf7347689f124822ad4ef82cf67502ae2572744c33f113d49365d` |
-| Certificado de firma (SHA-256) | `32a21b695368d6498d36c571f9e1b3629cccee6edb468bc951abfba1b70bbb92` (idéntico en v1.0–v2.1) |
+| APK v2.2 | `gastos-diarios-2.2.apk`, 443,979 bytes |
+| SHA-256 del APK v2.2 | `0c183ee9dfb151531cfd4684a214c0b1ece720836a12a96b029efa6904cbeea0` |
+| Certificado de firma (SHA-256) | `32a21b695368d6498d36c571f9e1b3629cccee6edb468bc951abfba1b70bbb92` (idéntico en v1.0–v2.2) |
 | Titular del certificado | CN=Josue Hernandez, O=Personal, C=MX (autofirmado) |
 | Android mínimo / objetivo / compilación | API 26 (Android 8.0) / API 34 / API 34 |
 | Lenguaje | Java 17, sin Kotlin, sin AndroidX, sin Gradle, sin dependencias |
@@ -50,14 +50,15 @@ consulta GitHub Releases. Propósito, filosofía y prioridades en
 | v1.9 | 10 | 419,403 | `ad361c4a5ddcbf8bd989de781764396a936d6d0bef966159a12e37afdf371b4e` | Nueva carátula profesional con colores vivos, 6 temas/paletas persistentes con contraste AA |
 | v2.0 | 11 | 423,499 | `6904fc93932a1bb94d518ff7c0d45a740ed45715dfecf595e922346a95399d43` | Visualización EER de SQLite en la app, solo lectura, sin montos/notas |
 | v2.1 | 12 | 439,883 | `fa47a62a18cbf7347689f124822ad4ef82cf67502ae2572744c33f113d49365d` | Presupuestos/alerta, meta de ahorro, recurrentes, búsqueda/filtros, importar/restaurar CSV, PDF mensual, categorías personalizadas |
+| v2.2 | 13 | 443,979 | `0c183ee9dfb151531cfd4684a214c0b1ece720836a12a96b029efa6904cbeea0` | Perfil Google nombre/foto, menú Ahorro, saldo ajustado, sin leyenda |
 
 Las diez comparten certificado de firma (verificado por digest en cada
 APK): cada versión instala encima de la anterior conservando datos.
 
-Releases publicadas: v1.0–v2.1 (Latest en su momento, un APK por release).
-La v2.1 es la **Release Latest**
-(https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.1),
-con asset único `gastos-diarios-2.1.apk`. Solo queda pendiente la prueba
+Releases publicadas: v1.0–v2.2 (Latest en su momento, un APK por release).
+La v2.2 es la **Release Latest**
+(https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.2),
+con asset único `gastos-diarios-2.2.apk`. Solo queda pendiente la prueba
 en el teléfono de Josué del diagrama EER (y de paso carátula/temas v1.9).
 
 ---
@@ -494,20 +495,49 @@ Corrección en `MainActivity.formulario()` / `pintarChips()`:
   registro/análisis/filtros/presupuestos; borrar solo si no está en uso.
 - Misma firma y datos: instala encima de v2.0. Sin animaciones.
 
+
+## 8.8 v2.2 — Perfil Google, menú Ahorro y saldo ajustado
+
+- **Login Google sin dependencias**: selector de cuenta del sistema
+  (`AccountManager.newChooseAccountIntent`, solo `com.google`) + token de
+  perfil (`oauth2:…userinfo.profile …userinfo.email`, con pantalla de
+  consentimiento si Google la pide) + `GET oauth2/v3/userinfo`. Sin Gradle,
+  Kotlin, AndroidX ni Play Services empaquetado. El token **no se guarda**.
+- **Solo mostrar**: nombre/correo en preferencias `ajustes` y foto en
+  `files/perfil_google.jpg` (descargada solo de hosts `*.googleusercontent.com`
+  / `*.google.com` por HTTPS, máx. 2 MB, validada como imagen). Foto y
+  preferencias quedan **fuera del respaldo** (reglas `app/res/xml/`).
+  Encabezado con foto circular + nombre al principio; Configuración →
+  Cuenta Google para cambiar/cerrar sesión. Cerrar sesión borra perfil y
+  foto, **nunca** movimientos. Sin sesión u offline la app funciona igual
+  con el perfil cacheado; ningún dato financiero sale del teléfono.
+- **Menú 🐷 Ahorro** propio en la navegación (6 pestañas, etiquetas 11 sp):
+  meta/apartado y apartados del mes desde la tabla `ahorros`. La tarjeta
+  salió de Inicio y Análisis.
+- **Saldo ajustado**: principal 36 sp (antes 42) en una línea con
+  autoajuste 22–36 sp; mini-datos 14 sp una línea; máscara compacta
+  `$•••.••` (antes `$••••••`) para que mostrar/ocultar no cambie el
+  tamaño ni parta líneas. Sigue sin revelar monto ni signo.
+- Encabezado sin la leyenda «Tu dinero, claro cada día · <tema>».
+- APK v2.2: 443,979 bytes, SHA-256 `0c183ee9dfb151531cfd4684a214c0b1ece720836a12a96b029efa6904cbeea0`, misma firma que v2.1
+  (certificado idéntico), instala encima conservando `gastos.db`.
+  Tests **198/198** (+11: máscara compacta y perfil Google puro en
+  `PerfilGoogle.java`).
+
 ## 9. Tests y verificación
 
-- `tests/TestCalculos.java`: **187/187** en v2.1 (145/145 en v2.0; +42 de presupuestos/ahorro/recurrentes/categorías/filtro/CSV/mes; 131/131 en v1.9; +14
+- `tests/TestCalculos.java`: **198/198** en v2.2 (187/187 en v2.1 (145/145 en v2.0; +42 de presupuestos/ahorro/recurrentes/categorías/filtro/CSV/mes; 131/131 en v1.9; +14
   del modelo EER: tabla/campos/PK, coincidencia PRAGMA, entidades,
   cardinalidades y descripción sin datos), ejecutados
   por `compilar.sh`. Cubren balance, formato con miles (positivo/negativo),
   parseo (`1,500`, `150,50`, `150.50`, `$1,234.50`, `-$1,234.50`) y rechazos
   ambiguos, escape CSV, comparación de versiones, PIN (validez, hash) y
   backoff (`Seguridad.esperaPinSegundos()`).
-- Verificado sobre los APK v2.0 y v2.1 (y en su momento v1.0–v1.9): paquete, versionCode/Name (desde
+- Verificado sobre los APK v2.1 y v2.2 (y en su momento v1.0–v2.0): paquete, versionCode/Name (desde
   v1.1), firma válida y certificado idéntico; SHA-256 de la tabla §1.
 - **No hay** tests de interfaz, base de datos, biometría ni actualizador:
   esas rutas solo se validan en el teléfono real.
-- **Pendiente de prueba en campo (Josué)**: v2.1 encima de v2.0 (o vía
+- **Pendiente de prueba en campo (Josué)**: v2.2 encima de v2.1 (o vía
   actualizador): meta/apartado, presupuesto con alerta, recurrente
   vencido, búsqueda/filtros, importar CSV de prueba, PDF mensual y
   categoría personalizada.
@@ -516,7 +546,7 @@ Corrección en `MainActivity.formulario()` / `pintarChips()`:
 
 ---
 
-## 10. Limitaciones conocidas (código v2.1)
+## 10. Limitaciones conocidas (código v2.2)
 
 ### Funcionales
 1. **Borrar sin confirmación ni deshacer**: un toque en «Borrar» elimina al instante.

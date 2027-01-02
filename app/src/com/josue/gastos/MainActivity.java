@@ -1,5 +1,6 @@
 package com.josue.gastos;
 import android.app.*;
+import android.accounts.*;
 import android.content.*;
 import android.database.*;
 import android.database.sqlite.*;
@@ -30,10 +31,10 @@ public class MainActivity extends Activity {
   static final String URL_RELEASES="https://api.github.com/repos/josue5793/control-gastos-diarios/releases/latest";
   // Categorías separadas por tipo (v1.8): ver Calculos.CATEGORIAS_*.
   static final String NOVEDADES=
-    "• Presupuestos por categoría con alerta al 80% y al 100%, y meta de ahorro mensual con apartado, progreso y faltante.\n"+
-    "• Movimientos recurrentes semanales, quincenales o mensuales que se registran solos al vencer.\n"+
-    "• Historial con búsqueda y filtros por tipo y categoría.\n"+
-    "• Importar o restaurar CSV, resumen mensual en PDF y categorías personalizadas con icono y color.";
+    "• Inicia sesión con Google para ver tu nombre y foto de perfil al principio de la app; tus datos siguen locales y funciona offline.\n"+
+    "• La meta de ahorro tiene su propio menú 🐷 Ahorro, fuera de la ventana principal.\n"+
+    "• Saldo con fuente ajustada: mostrar u ocultar ya no cambia el tamaño del texto.\n"+
+    "• Encabezado limpio, sin la leyenda anterior.";
   static final int VERDE=0xFF047857, ROJO=0xFFB91C1C;
   // Colores del tema elegido (v1.9): se cargan de Temas según ajustes.
   Temas.Paleta paleta; int AZUL,TEXTO,GRIS,ACENTO,FONDO,SUPERFICIE,BORDE;
@@ -41,7 +42,8 @@ public class MainActivity extends Activity {
   // v2.1: estado de filtro, importación CSV y PDF pendiente.
   String filtroTexto="", filtroCategoria=""; int filtroTipo=-1;
   int modoImportacion=0; // 0 agregar sin duplicados, 1 restaurar (reemplaza)
-  static final int REQ_IMPORTAR_CSV=2101, REQ_PDF_MES=2102;
+  static final int REQ_IMPORTAR_CSV=2101, REQ_PDF_MES=2102, REQ_GOOGLE=2201, REQ_GOOGLE_AUTH=2202;
+  String correoGooglePendiente=null;
   Map<String,String> iconosPersonalizados=new HashMap<>();
   Map<String,Integer> coloresPersonalizados=new HashMap<>();
   void cargarTema(){
@@ -152,21 +154,163 @@ public class MainActivity extends Activity {
     i.putExtra(Intent.EXTRA_TEXT,logs.isEmpty()?"Sin errores registrados.":logs);
     omitirBloqueo=true; startActivity(Intent.createChooser(i,"Enviar LOGS"));
   }
+
+  // ---------- Cuenta Google: nombre + foto (v2.2) ----------
+  // Solo identidad para mostrar. No crea cuenta de la app, no sube
+  // movimientos y no bloquea el uso: sin sesión u offline, todo sigue
+  // local en SQLite y el perfil cacheado se sigue viendo.
+  boolean googleConectado(){ return PerfilGoogle.correoValido(correoGoogle()); }
+  String correoGoogle(){ return prefs.getString("google_correo",""); }
+  String nombreGoogle(){
+    return PerfilGoogle.nombreVisible(prefs.getString("google_nombre",""),correoGoogle());
+  }
+  File archivoFotoPerfil(){ return new File(getFilesDir(),"perfil_google.jpg"); }
+  View vistaFotoPerfil(int tam){
+    FrameLayout marco=new FrameLayout(this);
+    TextView inicial=texto(PerfilGoogle.inicial(
+      prefs.getString("google_nombre",""),correoGoogle()),22,Color.WHITE,true);
+    inicial.setGravity(Gravity.CENTER);
+    GradientDrawable fondo=new GradientDrawable(); fondo.setShape(GradientDrawable.OVAL);
+    fondo.setColor(googleConectado()?AZUL:GRIS); inicial.setBackground(fondo);
+    marco.addView(inicial,new FrameLayout.LayoutParams(-1,-1));
+    File f=archivoFotoPerfil();
+    if(googleConectado()&&f.exists()){
+      Bitmap bmp=BitmapFactory.decodeFile(f.getAbsolutePath());
+      if(bmp!=null){
+        ImageView foto=new ImageView(this);
+        foto.setImageBitmap(bmp); foto.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        foto.setContentDescription("Foto de perfil de Google");
+        foto.setClipToOutline(true);
+        foto.setOutlineProvider(new ViewOutlineProvider(){
+          public void getOutline(View v,Outline o){ o.setOval(0,0,v.getWidth(),v.getHeight()); }
+        });
+        marco.addView(foto,new FrameLayout.LayoutParams(-1,-1));
+      }
+    }
+    marco.setLayoutParams(new LinearLayout.LayoutParams(tam,tam));
+    return marco;
+  }
+  void iniciarSesionGoogle(){
+    omitirBloqueo=true;
+    try{
+      Intent i=AccountManager.newChooseAccountIntent(null,null,
+        new String[]{"com.google"},null,null,null,null);
+      startActivityForResult(i,REQ_GOOGLE);
+    }catch(Exception e){
+      registrarError("abrir selector de cuenta Google",e);
+      dialogo("Google","No se pudo abrir el selector de cuentas de Google en este equipo. Tus datos locales siguen intactos.");
+    }
+  }
+  void dialogoCuentaGoogle(){
+    new AlertDialog.Builder(this)
+      .setTitle(nombreGoogle())
+      .setMessage(correoGoogle()+"\n\nTu nombre y foto se guardan solo en este teléfono para mostrarlos. Tus movimientos siguen locales, sin subirse a ningún servidor.")
+      .setPositiveButton("Cambiar cuenta",(x,w)->iniciarSesionGoogle())
+      .setNeutralButton("Cerrar sesión",(x,w)->cerrarSesionGoogle())
+      .setNegativeButton("Cancelar",null).show();
+  }
+  void cerrarSesionGoogle(){
+    prefs.edit().remove("google_nombre").remove("google_correo")
+      .remove("google_foto_url").apply();
+    archivoFotoPerfil().delete();
+    interfazCreada=false; crearInterfaz();
+    Toast.makeText(this,"Sesión de Google cerrada. Tus datos locales no se tocaron.",Toast.LENGTH_LONG).show();
+  }
+  /** Pide token de perfil a la cuenta Google del equipo y trae nombre/foto. */
+  void obtenerPerfilGoogle(String correo,boolean reintento){
+    Toast.makeText(this,"Conectando con Google…",Toast.LENGTH_SHORT).show();
+    new Thread(()->{
+      try{
+        Account cuenta=new Account(correo,"com.google");
+        Bundle resultado=AccountManager.get(this).getAuthToken(cuenta,
+          "oauth2:https://www.googleapis.com/auth/userinfo.profile"
+          +" https://www.googleapis.com/auth/userinfo.email",
+          null,this,null,null).getResult();
+        Intent consentimiento=resultado.getParcelable(AccountManager.KEY_INTENT);
+        if(consentimiento!=null){
+          if(reintento) throw new Exception("Google no autorizó el perfil");
+          correoGooglePendiente=correo;
+          runOnUiThread(()->{ omitirBloqueo=true;
+            try{ startActivityForResult(consentimiento,REQ_GOOGLE_AUTH); }
+            catch(Exception e){ registrarError("consentimiento Google",e);
+              dialogo("Google","No se pudo abrir la autorización de Google."); } });
+          return;
+        }
+        String token=resultado.getString(AccountManager.KEY_AUTHTOKEN);
+        if(token==null||token.isEmpty()) throw new Exception("Google no entregó token de perfil");
+        HttpURLConnection c=(HttpURLConnection)new URL(
+          "https://www.googleapis.com/oauth2/v3/userinfo").openConnection();
+        c.setRequestProperty("Authorization","Bearer "+token);
+        c.setConnectTimeout(10000); c.setReadTimeout(10000);
+        if(c.getResponseCode()!=200) throw new Exception("Google respondió "+c.getResponseCode());
+        JSONObject perfil=new JSONObject(leerTodo(c.getInputStream()));
+        String nombre=perfil.optString("name","");
+        String email=perfil.optString("email",correo);
+        String foto=perfil.optString("picture","");
+        if(!PerfilGoogle.correoValido(email)) email=correo;
+        if(PerfilGoogle.fotoGoogleValida(foto)) descargarFotoPerfil(foto);
+        else archivoFotoPerfil().delete();
+        prefs.edit().putString("google_nombre",nombre)
+          .putString("google_correo",email).putString("google_foto_url",foto).apply();
+        runOnUiThread(()->{
+          interfazCreada=false; crearInterfaz();
+          Toast.makeText(this,"Hola, "+nombreGoogle()+" 👋",Toast.LENGTH_LONG).show();
+        });
+      }catch(Exception e){
+        registrarError("obtener perfil Google",e);
+        runOnUiThread(()->dialogo("Google",
+          "No se pudo iniciar sesión con Google. Revisa tu conexión e inténtalo de nuevo.\n\nTus datos locales siguen intactos y puedes seguir usando la app sin sesión."));
+      }
+    }).start();
+  }
+  void descargarFotoPerfil(String url) throws Exception{
+    HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+    c.setConnectTimeout(10000); c.setReadTimeout(10000);
+    if(c.getResponseCode()!=200) throw new Exception("foto Google "+c.getResponseCode());
+    try(InputStream in=c.getInputStream();
+        FileOutputStream out=new FileOutputStream(archivoFotoPerfil())){
+      byte[] buf=new byte[8192]; int n,total=0;
+      while((n=in.read(buf))>0){
+        total+=n; if(total>2*1024*1024) throw new Exception("foto demasiado grande");
+        out.write(buf,0,n);
+      }
+    }
+    if(BitmapFactory.decodeFile(archivoFotoPerfil().getAbsolutePath())==null){
+      archivoFotoPerfil().delete();
+      throw new Exception("foto de perfil no válida");
+    }
+  }
   void crearInterfaz(){ if(interfazCreada){ mostrar(); return; } interfazCreada=true;
     LinearLayout raiz=new LinearLayout(this); raiz.setOrientation(LinearLayout.VERTICAL); raiz.setBackgroundColor(FONDO);
     LinearLayout cab=new LinearLayout(this); cab.setPadding(dp(20),dp(18),dp(20),dp(8)); cab.setGravity(Gravity.CENTER_VERTICAL);
+    // Perfil Google al principio (v2.2): foto + nombre, o invitación a entrar.
+    LinearLayout perfil=new LinearLayout(this); perfil.setGravity(Gravity.CENTER_VERTICAL);
+    perfil.setContentDescription(googleConectado()
+      ?"Perfil de Google de "+nombreGoogle()+". Toca para cambiar o cerrar sesión"
+      :"Iniciar sesión con Google");
+    perfil.addView(vistaFotoPerfil(dp(52)),new LinearLayout.LayoutParams(dp(52),dp(52)));
     LinearLayout cabCol=new LinearLayout(this); cabCol.setOrientation(LinearLayout.VERTICAL);
-    titulo=texto("💰 Gastos Diarios",25,TEXTO,true); cabCol.addView(titulo);
-    cabCol.addView(texto("Tu dinero, claro cada día · "+paleta.nombre,13,GRIS,false));
-    cab.addView(cabCol,new LinearLayout.LayoutParams(0,-2,1));
+    cabCol.setPadding(dp(12),0,dp(8),0);
+    titulo=texto(googleConectado()?nombreGoogle():"💰 Gastos Diarios",20,TEXTO,true);
+    titulo.setSingleLine(true); titulo.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    cabCol.addView(titulo);
+    TextView subPerfil=texto(googleConectado()?correoGoogle():"Iniciar sesión con Google",13,GRIS,false);
+    subPerfil.setSingleLine(true); subPerfil.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    cabCol.addView(subPerfil);
+    perfil.addView(cabCol,new LinearLayout.LayoutParams(0,-2,1));
+    perfil.setOnClickListener(v->{ if(googleConectado()) dialogoCuentaGoogle(); else iniciarSesionGoogle(); });
+    cab.addView(perfil,new LinearLayout.LayoutParams(0,-2,1));
     Button exp=boton("CSV",AZUL); exp.setOnClickListener(v->exportar()); cab.addView(exp);
     raiz.addView(cab);
     ScrollView sc=new ScrollView(this); contenido=new LinearLayout(this); contenido.setOrientation(LinearLayout.VERTICAL); contenido.setPadding(dp(16),dp(8),dp(16),dp(16));
     sc.addView(contenido); raiz.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
     LinearLayout nav=new LinearLayout(this); nav.setBackgroundColor(SUPERFICIE); navBotones.clear(); nav.setPadding(dp(8),dp(8),dp(8),dp(12));
     nav.addView(navBtn("🏠\nInicio","inicio")); nav.addView(navBtn("🧾\nHistorial","historial"));
-    Button mas=boton("＋ Registrar",ACENTO); mas.setOnClickListener(v->formulario(null));
-    nav.addView(mas,new LinearLayout.LayoutParams(0,dp(56),1.2f));
+    Button mas=boton("＋\nRegistrar",ACENTO); mas.setTextSize(12);
+    mas.setPadding(dp(2),dp(4),dp(2),dp(4));
+    mas.setOnClickListener(v->formulario(null));
+    nav.addView(mas,new LinearLayout.LayoutParams(0,dp(56),1.15f));
+    nav.addView(navBtn("🐷\nAhorro","ahorro"));
     nav.addView(navBtn("📊\nAnálisis","analisis")); nav.addView(navBtn("⚙️\nAjustes","ajustes"));
     raiz.addView(nav); setContentView(raiz); mostrar();
   }
@@ -174,7 +318,7 @@ public class MainActivity extends Activity {
   TextView texto(String s,int sp,int color,boolean bold){ TextView t=new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(color); if(bold)t.setTypeface(Typeface.DEFAULT_BOLD); return t; }
   Button boton(String s,int color){ Button b=new Button(this); b.setText(s); b.setTextColor(Color.WHITE); b.setAllCaps(false); b.setTextSize(15);
     GradientDrawable g=new GradientDrawable(); g.setColor(color); g.setCornerRadius(dp(16)); b.setBackground(g); return b; }
-  Button navBtn(String s,String p){ Button b=new Button(this); b.setText(s); b.setAllCaps(false); b.setTextSize(12);
+  Button navBtn(String s,String p){ Button b=new Button(this); b.setText(s); b.setAllCaps(false); b.setTextSize(11);
     b.setTag(p); b.setMinWidth(0); b.setMinimumWidth(0); b.setPadding(dp(2),dp(4),dp(2),dp(4));
     b.setOnClickListener(v->{pantalla=p; mostrar();}); b.setLayoutParams(new LinearLayout.LayoutParams(0,dp(56),1));
     navBotones.add(b); return b; }
@@ -244,6 +388,7 @@ public class MainActivity extends Activity {
 
   void mostrar(){ pintarNav(); contenido.removeAllViews();
     if(pantalla.equals("inicio")) inicio(); else if(pantalla.equals("historial")) historial();
+    else if(pantalla.equals("ahorro")) ahorro();
     else if(pantalla.equals("ajustes")) ajustes(); else if(pantalla.equals("base_datos")) baseDatos();
     else analisis();
   }
@@ -284,7 +429,10 @@ public class MainActivity extends Activity {
     });
     filaSaldo.addView(ojo,new LinearLayout.LayoutParams(dp(56),dp(44)));
     card.addView(filaSaldo);
-    card.addView(texto(dineroPrincipal(tm[2]),42,Color.WHITE,true));
+    TextView saldoPrincipal=texto(dineroPrincipal(tm[2]),36,Color.WHITE,true);
+    saldoPrincipal.setSingleLine(true);
+    saldoPrincipal.setAutoSizeTextTypeUniformWithConfiguration(22,36,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+    card.addView(saldoPrincipal);
     LinearLayout detalle=new LinearLayout(this);
     String[][] datosDetalle={{"⬆ Ingresos",dineroDetalle(tm[0])},{"⬇ Egresos",dineroDetalle(tm[1])},{"Hoy",dineroDetalle(th[2])}};
     for(int i=0;i<datosDetalle.length;i++){
@@ -293,8 +441,9 @@ public class MainActivity extends Activity {
       GradientDrawable gm=new GradientDrawable(); gm.setColor(0x2EFFFFFF); gm.setCornerRadius(dp(16));
       gm.setStroke(dp(1),0x4DFFFFFF); mini.setBackground(gm);
       mini.addView(texto(datosDetalle[i][0],12,Color.WHITE,false));
-      TextView valor=texto(datosDetalle[i][1],15,Color.WHITE,true);
-      valor.setAutoSizeTextTypeUniformWithConfiguration(11,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+      TextView valor=texto(datosDetalle[i][1],14,Color.WHITE,true);
+      valor.setSingleLine(true);
+      valor.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
       mini.addView(valor);
       LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,-2,1);
       if(i<datosDetalle.length-1) mp.rightMargin=dp(8);
@@ -310,12 +459,33 @@ public class MainActivity extends Activity {
     rapido.addView(bEgr,bp); rapido.addView(bIng,new LinearLayout.LayoutParams(0,dp(60),1));
     LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2); rp.bottomMargin=dp(14); rapido.setLayoutParams(rp);
     contenido.addView(rapido);
-    tarjetaAhorro();
     alertasPresupuesto();
     contenido.addView(texto("Movimientos de hoy",18,TEXTO,true));
     List<Object[]> ms=leer("WHERE fecha=?",new String[]{hoy()});
     if(ms.isEmpty()) contenido.addView(texto("Sin movimientos hoy. Toca ＋ Registrar.",15,GRIS,false));
     for(Object[] m:ms) fila(m);
+  }
+  /** Menú aparte de ahorro (v2.2): meta, apartado e historial de apartados. */
+  void ahorro(){
+    contenido.addView(texto("🐷 Ahorro",20,TEXTO,true));
+    tarjetaAhorro();
+    contenido.addView(texto("Apartados de este mes",18,TEXTO,true));
+    Cursor c=null; int n=0;
+    try{
+      c=db.rawQuery("SELECT monto,nota,fecha FROM ahorros WHERE mes=? ORDER BY fecha DESC,id DESC",
+        new String[]{hoy().substring(0,7)});
+      while(c.moveToNext()){
+        n++;
+        LinearLayout card=tarjeta();
+        String nota=c.getString(1);
+        card.addView(texto("🐷 "+Calculos.dinero(c.getLong(0))
+          +(nota==null||nota.isEmpty()?"":" · "+nota),16,TEXTO,true));
+        card.addView(texto(Calculos.fechaVisible(c.getString(2)),13,GRIS,false));
+        contenido.addView(card);
+      }
+    }catch(Exception e){ registrarError("listar apartados",e); }
+    finally{ if(c!=null) c.close(); }
+    if(n==0) contenido.addView(texto("Aún no apartas nada este mes.",15,GRIS,false));
   }
   void historial(){
     contenido.addView(texto("Historial (toca para editar)",18,TEXTO,true));
@@ -391,7 +561,6 @@ public class MainActivity extends Activity {
     c.addView(h); c.setOnClickListener(v->formulario(m)); contenido.addView(c);
   }
   void analisis(){
-    tarjetaAhorro();
     seccionPresupuestos();
     Button btnPdf=boton("📄 Guardar resumen mensual en PDF",ACENTO);
     btnPdf.setOnClickListener(v->guardarPdfMes()); contenido.addView(btnPdf);
@@ -857,6 +1026,18 @@ public class MainActivity extends Activity {
   }
   protected void onActivityResult(int req,int res,Intent data){
     super.onActivityResult(req,res,data);
+    if(req==REQ_GOOGLE){
+      String correo=data==null?null:data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME);
+      if(res==RESULT_OK&&PerfilGoogle.correoValido(correo)) obtenerPerfilGoogle(correo,false);
+      else Toast.makeText(this,"Inicio de sesión con Google cancelado",Toast.LENGTH_SHORT).show();
+      return;
+    }
+    if(req==REQ_GOOGLE_AUTH){
+      String correo=correoGooglePendiente; correoGooglePendiente=null;
+      if(res==RESULT_OK&&PerfilGoogle.correoValido(correo)) obtenerPerfilGoogle(correo,true);
+      else Toast.makeText(this,"Autorización de Google cancelada",Toast.LENGTH_SHORT).show();
+      return;
+    }
     if(res!=RESULT_OK||data==null||data.getData()==null) return;
     if(req==REQ_IMPORTAR_CSV) importarCsv(data.getData());
     else if(req==REQ_PDF_MES) escribirPdfMes(data.getData());
@@ -1194,6 +1375,23 @@ public class MainActivity extends Activity {
   }
   void ajustes(){
     contenido.addView(texto("⚙️ Configuración",20,TEXTO,true));
+    LinearLayout cuenta=tarjetaDesplegable("cuenta_google","👤 Cuenta Google",true);
+    LinearLayout filaPerfil=new LinearLayout(this); filaPerfil.setGravity(Gravity.CENTER_VERTICAL);
+    filaPerfil.addView(vistaFotoPerfil(dp(56)),new LinearLayout.LayoutParams(dp(56),dp(56)));
+    LinearLayout colPerfil=new LinearLayout(this); colPerfil.setOrientation(LinearLayout.VERTICAL);
+    colPerfil.setPadding(dp(12),0,0,0);
+    colPerfil.addView(texto(googleConectado()?nombreGoogle():"Sin sesión de Google",17,TEXTO,true));
+    colPerfil.addView(texto(googleConectado()?correoGoogle()
+      :"Inicia sesión para ver tu nombre y foto al principio de la app.",13,GRIS,false));
+    filaPerfil.addView(colPerfil,new LinearLayout.LayoutParams(0,-2,1));
+    cuenta.addView(filaPerfil);
+    Button btnGoogle=boton(googleConectado()?"Cambiar cuenta de Google":"Iniciar sesión con Google",AZUL);
+    btnGoogle.setOnClickListener(v->iniciarSesionGoogle()); cuenta.addView(btnGoogle);
+    if(googleConectado()){
+      Button btnSalirGoogle=boton("Cerrar sesión de Google",ROJO);
+      btnSalirGoogle.setOnClickListener(v->cerrarSesionGoogle()); cuenta.addView(btnSalirGoogle);
+    }
+    cuenta.addView(texto("Solo nombre y foto para mostrar, guardados en este teléfono. Tus movimientos siguen locales en SQLite, no se suben, y la app funciona offline con el perfil guardado.",13,GRIS,false));
     LinearLayout per=tarjetaDesplegable("personalizacion","🎨 Personalización",true);
     per.addView(texto("Cómo se ve tu ventana principal. El ojo 👁️ de Inicio hace lo mismo que el primer interruptor.",14,GRIS,false));
     per.addView(texto("Colores de la app",16,TEXTO,true));
