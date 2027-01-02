@@ -1,8 +1,8 @@
-# Informe técnico — Control Gastos Diarios (v1.0–v2.0)
+# Informe técnico — Control Gastos Diarios (v1.0–v2.1)
 
-**Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 2.0 (versionCode 11) · **Paquete:** `com.josue.gastos`
+**Fecha:** 1 de enero de 2027 · **Versión vigente del código:** 2.1 (versionCode 12) · **Paquete:** `com.josue.gastos`
 **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código)
-**Releases:** https://github.com/josue5793/control-gastos-diarios/releases · **Latest v2.0:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.0
+**Releases:** https://github.com/josue5793/control-gastos-diarios/releases · **Latest v2.1:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.1
 
 Informe elaborado leyendo el código fuente real, verificando los APK y
 re-ejecutando los tests. Sustituye como documento vigente al
@@ -23,9 +23,9 @@ consulta GitHub Releases. Propósito, filosofía y prioridades en
 
 | Dato | Valor |
 |---|---|
-| APK v2.0 | `gastos-diarios-2.0.apk`, 423,499 bytes |
-| SHA-256 del APK v2.0 | `6904fc93932a1bb94d518ff7c0d45a740ed45715dfecf595e922346a95399d43` |
-| Certificado de firma (SHA-256) | `32a21b695368d6498d36c571f9e1b3629cccee6edb468bc951abfba1b70bbb92` (idéntico en v1.0–v2.0) |
+| APK v2.1 | `gastos-diarios-2.1.apk`, 439,883 bytes |
+| SHA-256 del APK v2.1 | `fa47a62a18cbf7347689f124822ad4ef82cf67502ae2572744c33f113d49365d` |
+| Certificado de firma (SHA-256) | `32a21b695368d6498d36c571f9e1b3629cccee6edb468bc951abfba1b70bbb92` (idéntico en v1.0–v2.1) |
 | Titular del certificado | CN=Josue Hernandez, O=Personal, C=MX (autofirmado) |
 | Android mínimo / objetivo / compilación | API 26 (Android 8.0) / API 34 / API 34 |
 | Lenguaje | Java 17, sin Kotlin, sin AndroidX, sin Gradle, sin dependencias |
@@ -49,14 +49,15 @@ consulta GitHub Releases. Propósito, filosofía y prioridades en
 | v1.8 | 9 | 415,307 | `2efa75969967d14e14a51347b6a2f615658eb30a8c77763725cb13b6237dde7f` | Categorías propias de ingresos separadas de egresos, migración de datos, análisis de ingresos por categoría |
 | v1.9 | 10 | 419,403 | `ad361c4a5ddcbf8bd989de781764396a936d6d0bef966159a12e37afdf371b4e` | Nueva carátula profesional con colores vivos, 6 temas/paletas persistentes con contraste AA |
 | v2.0 | 11 | 423,499 | `6904fc93932a1bb94d518ff7c0d45a740ed45715dfecf595e922346a95399d43` | Visualización EER de SQLite en la app, solo lectura, sin montos/notas |
+| v2.1 | 12 | 439,883 | `fa47a62a18cbf7347689f124822ad4ef82cf67502ae2572744c33f113d49365d` | Presupuestos/alerta, meta de ahorro, recurrentes, búsqueda/filtros, importar/restaurar CSV, PDF mensual, categorías personalizadas |
 
 Las diez comparten certificado de firma (verificado por digest en cada
 APK): cada versión instala encima de la anterior conservando datos.
 
-Releases publicadas: v1.0–v2.0 (Latest en su momento, un APK por release).
-La v2.0 es la **Release Latest**
-(https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.0),
-con asset único `gastos-diarios-2.0.apk`. Solo queda pendiente la prueba
+Releases publicadas: v1.0–v2.1 (Latest en su momento, un APK por release).
+La v2.1 es la **Release Latest**
+(https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.1),
+con asset único `gastos-diarios-2.1.apk`. Solo queda pendiente la prueba
 en el teléfono de Josué del diagrama EER (y de paso carátula/temas v1.9).
 
 ---
@@ -456,50 +457,90 @@ Corrección en `MainActivity.formulario()` / `pintarChips()`:
   Preferencias (tema/PIN/saldo) viven en SharedPreferences, fuera de BD.
 - Sin cambios de esquema ni firma: instala encima de v1.9.
 
+## 8.7 v2.1 — Presupuestos, ahorro, recurrentes, CSV, PDF y categorías
+
+- **Migración aditiva**: `crearTablas21()` crea con `IF NOT EXISTS`
+  `presupuestos(categoria PK, limite)`,
+  `recurrentes(id, tipo, monto, categoria, nota, frecuencia, proxima, activo)`,
+  `categorias_personalizadas(nombre, tipo, icono, color, PK(nombre,tipo))`
+  y `ahorros(id, mes, monto, nota, fecha)`. `movimientos` no se altera;
+  la migración de categorías v1.8 ahora conserva las personalizadas.
+- **Lógica pura** en `Funciones21.java`: porcentaje/nivel de alerta
+  (80/100%), faltante/progreso de ahorro, siguiente fecha recurrente
+  (semanal +7, quincenal +15, mensual con fin de mes), validación de
+  nombre de categoría, filtro de historial y parser CSV con comillas
+  (encabezado opcional, fecha ISO o dd/mm/aa, tipo texto o 0/1, errores
+  por línea). Cubierta por tests.
+- **Presupuestos**: límite mensual por categoría de egreso; barras en
+  Análisis, tarjetas de alerta en Inicio y aviso al guardar un egreso
+  que cruza 80/100%.
+- **Ahorro**: meta en preferencias (`meta_ahorro_centavos`), apartados
+  en `ahorros` por mes; progreso, faltante y balance tras apartado.
+  Apartar no crea movimiento ni cambia el balance.
+- **Recurrentes**: al abrir, `generarRecurrentesVencidos()` inserta en
+  transacción cada ocurrencia vencida (tope 60 por recurrente) y avanza
+  `proxima`. Sin servicio en segundo plano: si la app no se abre, se
+  generan al abrirla.
+- **Historial**: búsqueda por texto + filtros tipo/categoría en memoria
+  sobre la lista completa (sin paginación todavía).
+- **CSV**: importar agrega omitiendo duplicados exactos
+  (fecha|tipo|monto|categoría|nota); restaurar reemplaza todo tras
+  confirmación con conteo; ambos en transacción y creando categorías
+  personalizadas desconocidas. Selector con `ACTION_OPEN_DOCUMENT`.
+- **PDF mensual**: `PdfDocument` nativo, varias páginas, totales,
+  ahorro, presupuestos, categorías y movimientos; guardado con
+  `ACTION_CREATE_DOCUMENT` donde elija Josué (sin permisos nuevos).
+- **Categorías personalizadas**: icono/color elegidos, visibles en
+  registro/análisis/filtros/presupuestos; borrar solo si no está en uso.
+- Misma firma y datos: instala encima de v2.0. Sin animaciones.
+
 ## 9. Tests y verificación
 
-- `tests/TestCalculos.java`: **145/145** en v2.0 (131/131 en v1.9; +14
+- `tests/TestCalculos.java`: **187/187** en v2.1 (145/145 en v2.0; +42 de presupuestos/ahorro/recurrentes/categorías/filtro/CSV/mes; 131/131 en v1.9; +14
   del modelo EER: tabla/campos/PK, coincidencia PRAGMA, entidades,
   cardinalidades y descripción sin datos), ejecutados
   por `compilar.sh`. Cubren balance, formato con miles (positivo/negativo),
   parseo (`1,500`, `150,50`, `150.50`, `$1,234.50`, `-$1,234.50`) y rechazos
   ambiguos, escape CSV, comparación de versiones, PIN (validez, hash) y
   backoff (`Seguridad.esperaPinSegundos()`).
-- Verificado sobre los APK v1.9 y v2.0 (y en su momento v1.0–v1.8): paquete, versionCode/Name (desde
+- Verificado sobre los APK v2.0 y v2.1 (y en su momento v1.0–v1.9): paquete, versionCode/Name (desde
   v1.1), firma válida y certificado idéntico; SHA-256 de la tabla §1.
 - **No hay** tests de interfaz, base de datos, biometría ni actualizador:
   esas rutas solo se validan en el teléfono real.
-- **Pendiente de prueba en campo (Josué)**: v2.0 encima de v1.9 (o vía
-  actualizador), abrir el EER desde Configuración → Datos y confirmar
-  legibilidad/entidades/relaciones/campos sin montos ni notas.
+- **Pendiente de prueba en campo (Josué)**: v2.1 encima de v2.0 (o vía
+  actualizador): meta/apartado, presupuesto con alerta, recurrente
+  vencido, búsqueda/filtros, importar CSV de prueba, PDF mensual y
+  categoría personalizada.
   Hasta esa prueba
   «construida y publicada» no es «verificada en su teléfono».
 
 ---
 
-## 10. Limitaciones conocidas (código v2.0)
+## 10. Limitaciones conocidas (código v2.1)
 
 ### Funcionales
 1. **Borrar sin confirmación ni deshacer**: un toque en «Borrar» elimina al instante.
-2. Sin búsqueda, filtros por mes/categoría ni paginación: el Historial carga
-   **todos** los movimientos (con miles, abrir la pestaña se volverá lento).
-3. Categorías fijas; sin presupuestos, recurrentes, cuentas múltiples
-   (efectivo/tarjeta) ni adjuntos de recibos.
-4. CSV solo de salida y como texto compartido; sin importar/restaurar.
-5. Categorías fijas por tipo (v1.8): una categoría desconocida en BD se
-   migra a Otro/Otro ingreso al abrir, conservando la original en la nota.
+2. Hay búsqueda/filtros (v2.1) pero sin paginación: el Historial carga
+   **todos** los movimientos en memoria (con miles se volverá lento).
+3. Sin cuentas múltiples (efectivo/tarjeta) ni adjuntos de recibos.
+4. Exportar CSV sigue como texto compartido; importar/restaurar ya lee
+   archivo real (v2.1).
+5. Una categoría desconocida en BD que no sea personalizada se migra a
+   Otro/Otro ingreso al abrir, conservando la original en la nota.
+6. Recurrentes se generan al abrir la app, no en segundo plano; el PDF
+   es texto simple sin gráficas.
 
 ### Técnicas
-6. `MainActivity` monolítica (998 líneas): UI + BD + seguridad + actualizador.
-7. Sin migraciones de BD versionadas ni índices (irrelevante al volumen actual).
-8. Rotación recrea la actividad: con bloqueo activo exige re-autenticar y el
+7. `MainActivity` monolítica (creció con v2.1): UI + BD + seguridad + actualizador.
+8. Sin migraciones de BD versionadas ni índices (tablas v2.1 aditivas) (irrelevante al volumen actual).
+9. Rotación recrea la actividad: con bloqueo activo exige re-autenticar y el
    formulario abierto se pierde.
-9. Accesibilidad básica: varios iconos emoji sin descripción para lector
+10. Accesibilidad básica: varios iconos emoji sin descripción para lector
    de pantalla (las tarjetas de categoría sí la tienen desde v1.6).
-10. Sin CI; publicación manual con disciplina de release (README).
+11. Sin CI; publicación manual con disciplina de release (README).
 
 ### Seguridad (resumen de §4.4)
-11. BD sin cifrar; PIN corto (con backoff desde v1.3); biometría sin llave
+12. BD sin cifrar; PIN corto (con backoff desde v1.3); biometría sin llave
     criptográfica. Respaldo en la nube ya excluye BD y PIN (v1.3).
 
 ### Corregido desde el informe v1.2
@@ -523,8 +564,8 @@ Corrección en `MainActivity.formulario()` / `pintarChips()`:
 3. Prueba en teléfono de cada release instalando encima, antes de darla por verificada.
 
 **Mediano plazo:**
-4. Importar/restaurar CSV y respaldo a archivo real (adjunto, no texto).
-5. Filtros de historial por mes/categoría y carga por páginas.
+4. Exportar CSV como archivo adjunto real (hoy texto compartido).
+5. Carga de historial por páginas si crece.
 6. Cifrar la BD con llave en AndroidKeyStore desbloqueada por biometría
    (convierte el bloqueo en cifrado real; cambio mayor, planear con calma).
 7. Dividir `MainActivity` (UI, datos, actualizador, bloqueo) y tests

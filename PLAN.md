@@ -62,7 +62,9 @@ Abrir app → (si bloqueo activo) huella/PIN → Inicio (tarjeta de balance)
 
 | v1.9 | Publicada; prueba en teléfono pendiente | Nueva carátula profesional elegante con colores vivos (degradado primario→acento) y 6 temas/paletas en Personalización, persistentes, aplicación inmediata y contraste AA verificado por tests, sin animaciones |
 
-| v2.0 | Publicada como [Release Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.0); prueba en teléfono pendiente | Visualización EER de SQLite dentro de la app (Configuración → Datos), solo lectura: entidades TIPO/CATEGORIA/MOVIMIENTO, relaciones 1:N, campos físicos y aclaración de que tipo/categoría son catálogos conceptuales sin FK físicas; sin mostrar montos ni notas |
+| v2.0 | Publicada; prueba en teléfono pendiente | Visualización EER de SQLite dentro de la app (Configuración → Datos), solo lectura: entidades TIPO/CATEGORIA/MOVIMIENTO, relaciones 1:N, campos físicos y aclaración de que tipo/categoría son catálogos conceptuales sin FK físicas; sin mostrar montos ni notas |
+
+| v2.1 | Publicada como [Release Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.1); prueba en teléfono pendiente | Presupuestos por categoría con alerta 80/100%, meta de ahorro mensual con apartado/progreso/faltante, recurrentes semanales/quincenales/mensuales automáticos al abrir, búsqueda y filtros en Historial, importar (sin duplicar) y restaurar (reemplaza, con confirmación) CSV, resumen mensual PDF y categorías personalizadas con icono/color; tablas aditivas sin tocar `movimientos` |
 
 Todas comparten la **misma llave de firma**: cada versión instala encima de
 la anterior conservando `gastos.db`. Nunca publicar una actualización firmada
@@ -75,11 +77,11 @@ con una llave distinta ni pedir desinstalar para actualizar.
 - **Fecha ISO `AAAA-MM-DD`** con selector (DatePicker) y validación antes de
   guardar (v1.3): nada de texto libre que haga desaparecer movimientos.
 - **Montos ambiguos se rechazan con aviso**, nunca se adivinan (v1.3).
-- **Categorías fijas por tipo** (v1.8, con icono y color, no editables):
-  egresos Comida, Transporte, Casa, Salud, Escuela, Trabajo, Otro;
-  ingresos Sueldo, Ventas, Honorarios, Beca, Reembolso, Intereses, Renta,
-  Capital inicial, Otro ingreso. Los datos anteriores se migran solos
-  (idempotente; la categoría original queda en la nota si cambia).
+- **Categorías por tipo** (v1.8 base + v2.1 personalizadas): egresos
+  Comida, Transporte, Casa, Salud, Escuela, Trabajo, Otro; ingresos
+  Sueldo, Ventas, Honorarios, Beca, Reembolso, Intereses, Renta, Capital
+  inicial, Otro ingreso; más las personalizadas de Josué con icono/color.
+  La migración de datos conserva las personalizadas y no borra una en uso.
 - **Temas de colores** (v1.9): 6 paletas vivas en Personalización
   (Azul dorado por defecto, Esmeralda, Coral vivo, Violeta, Turquesa,
   Rojo vino), persistentes y aplicadas al instante; toda paleta nueva
@@ -88,7 +90,13 @@ con una llave distinta ni pedir desinstalar para actualizar.
   física (`movimientos`) de entidades conceptuales (tipo/categoría en
   código) y no inventa FK que SQLite no impone; solo metadatos y conteo,
   nunca montos/notas.
-- **CSV solo de salida** (texto compartido); sin importar/restaurar todavía.
+- **CSV completo** (v2.1): exportar, importar sin duplicar y restaurar
+  reemplazando todo con confirmación; mismo formato en los tres sentidos.
+- **Presupuestos y ahorro** (v2.1): alerta al 80/100% por categoría;
+  meta mensual con apartado en tabla propia (no altera el balance) y
+  balance tras apartado visible.
+- **Recurrentes** (v2.1): se generan al abrir la app los vencidos, en
+  transacción y avanzando la próxima fecha; sin servicio en segundo plano.
 - **Versión única** en `version.properties`; `compilar.sh` sincroniza
   manifiesto, constantes y nombre del APK, corre tests y verifica firma.
 - **Repo público = solo código**: sin `privado/`, sin keystores, sin APKs,
@@ -116,12 +124,11 @@ misma versión que el código) y con Release Latest de un solo APK.
 
 ## Pendientes y candidatas (sin construir hasta que Josué lo pida)
 
-1. Prueba en teléfono de v2.0: diagrama EER legible desde
-   Configuración → Datos, sin montos/notas (y de paso carátula/temas
-   v1.9, categorías de ingreso v1.8 y ojo de saldo v1.7).
+1. Prueba en teléfono de v2.1: meta/apartado, presupuesto con alerta,
+   recurrente vencido, búsqueda/filtros, importar CSV de prueba, PDF
+   mensual y categoría personalizada (y de paso EER v2.0).
 2. Confirmación al borrar + «Deshacer» temporal.
-3. Búsqueda/filtros de historial por mes/categoría y carga por páginas.
-4. Importar/restaurar CSV y respaldo a archivo real.
+3. Carga de historial por páginas si crece mucho.
 5. Cifrado de la BD con llave en AndroidKeyStore desbloqueada por biometría
    (cambio mayor: planear con calma).
 6. Dividir `MainActivity` si la app crece; tests instrumentados mínimos.

@@ -5,6 +5,7 @@ import android.database.*;
 import android.database.sqlite.*;
 import android.graphics.*;
 import android.graphics.drawable.*;
+import android.graphics.pdf.PdfDocument;
 import android.os.*;
 import android.net.Uri;
 import android.provider.Settings;
@@ -29,13 +30,20 @@ public class MainActivity extends Activity {
   static final String URL_RELEASES="https://api.github.com/repos/josue5793/control-gastos-diarios/releases/latest";
   // Categorías separadas por tipo (v1.8): ver Calculos.CATEGORIAS_*.
   static final String NOVEDADES=
-    "• Nueva visualización de la base de datos SQLite dentro de la app: Configuración → Datos → Ver diagrama EER de la BD.\n"+
-    "• Muestra entidades, relaciones 1:N y campos de gastos.db en modo solo lectura, sin mostrar montos ni notas.\n"+
-    "• Aclara qué es tabla física (movimientos) y qué es catálogo conceptual en código (tipo y categoría).";
+    "• Presupuestos por categoría con alerta al 80% y al 100%, y meta de ahorro mensual con apartado, progreso y faltante.\n"+
+    "• Movimientos recurrentes semanales, quincenales o mensuales que se registran solos al vencer.\n"+
+    "• Historial con búsqueda y filtros por tipo y categoría.\n"+
+    "• Importar o restaurar CSV, resumen mensual en PDF y categorías personalizadas con icono y color.";
   static final int VERDE=0xFF047857, ROJO=0xFFB91C1C;
   // Colores del tema elegido (v1.9): se cargan de Temas según ajustes.
   Temas.Paleta paleta; int AZUL,TEXTO,GRIS,ACENTO,FONDO,SUPERFICIE,BORDE;
   List<Button> navBotones=new ArrayList<>();
+  // v2.1: estado de filtro, importación CSV y PDF pendiente.
+  String filtroTexto="", filtroCategoria=""; int filtroTipo=-1;
+  int modoImportacion=0; // 0 agregar sin duplicados, 1 restaurar (reemplaza)
+  static final int REQ_IMPORTAR_CSV=2101, REQ_PDF_MES=2102;
+  Map<String,String> iconosPersonalizados=new HashMap<>();
+  Map<String,Integer> coloresPersonalizados=new HashMap<>();
   void cargarTema(){
     paleta=Temas.porClave(prefs.getString("tema",null));
     AZUL=paleta.primario; ACENTO=paleta.acento; FONDO=paleta.fondo;
@@ -47,7 +55,10 @@ public class MainActivity extends Activity {
     instalarCapturaErrores(); aplicarCapturas();
     db=openOrCreateDatabase("gastos.db",MODE_PRIVATE,null);
     db.execSQL("CREATE TABLE IF NOT EXISTS movimientos(id INTEGER PRIMARY KEY AUTOINCREMENT,tipo INTEGER,monto INTEGER,categoria TEXT,nota TEXT,fecha TEXT)");
+    crearTablas21();
+    cargarCategoriasPersonalizadas();
     migrarCategorias();
+    generarRecurrentesVencidos();
     manejarResultadoInstalacion(getIntent());
     if(bloqueoActivo()){ mostrarBloqueo(); }
     else { desbloqueado=true; crearInterfaz(); buscarActualizacion(false); }
@@ -195,7 +206,7 @@ public class MainActivity extends Activity {
       while(c.moveToNext()){
         long id=c.getLong(0); int tipo=c.getInt(1);
         String cat=c.getString(2), nota=c.getString(3);
-        String nueva=Calculos.categoriaMigrada(tipo,cat);
+        String nueva=esPersonalizada(tipo,cat)?cat:Calculos.categoriaMigrada(tipo,cat);
         if(!nueva.equals(cat))
           cambios.add(new Object[]{id,nueva,Calculos.notaTrasMigracion(nota,cat,nueva)});
       }
@@ -299,6 +310,8 @@ public class MainActivity extends Activity {
     rapido.addView(bEgr,bp); rapido.addView(bIng,new LinearLayout.LayoutParams(0,dp(60),1));
     LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2); rp.bottomMargin=dp(14); rapido.setLayoutParams(rp);
     contenido.addView(rapido);
+    tarjetaAhorro();
+    alertasPresupuesto();
     contenido.addView(texto("Movimientos de hoy",18,TEXTO,true));
     List<Object[]> ms=leer("WHERE fecha=?",new String[]{hoy()});
     if(ms.isEmpty()) contenido.addView(texto("Sin movimientos hoy. Toca ＋ Registrar.",15,GRIS,false));
@@ -306,12 +319,57 @@ public class MainActivity extends Activity {
   }
   void historial(){
     contenido.addView(texto("Historial (toca para editar)",18,TEXTO,true));
-    List<Object[]> ms=leer("",null);
-    if(ms.isEmpty()) contenido.addView(texto("Aún no hay movimientos.",15,GRIS,false));
+    LinearLayout buscador=tarjeta();
+    EditText buscar=new EditText(this);
+    buscar.setHint("🔎 Buscar por nota, categoría o fecha dd/mm/aa");
+    buscar.setText(filtroTexto); buscar.setSingleLine(true);
+    buscador.addView(buscar);
+    LinearLayout filaFiltros=new LinearLayout(this);
+    Spinner tipoF=new Spinner(this);
+    tipoF.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+      new String[]{"Todos","Egresos","Ingresos"}));
+    tipoF.setSelection(filtroTipo<0?0:(filtroTipo==0?1:2));
+    List<String> catsFiltro=new ArrayList<>(); catsFiltro.add("Todas las categorías");
+    for(String c:categoriasDe(0)) catsFiltro.add(c);
+    for(String c:categoriasDe(1)) if(!catsFiltro.contains(c)) catsFiltro.add(c);
+    Spinner catF=new Spinner(this);
+    catF.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,catsFiltro));
+    int idxCat=catsFiltro.indexOf(filtroCategoria); catF.setSelection(idxCat>0?idxCat:0);
+    filaFiltros.addView(tipoF,new LinearLayout.LayoutParams(0,-2,1));
+    filaFiltros.addView(catF,new LinearLayout.LayoutParams(0,-2,1));
+    buscador.addView(filaFiltros);
+    LinearLayout filaBotones=new LinearLayout(this);
+    Button btnBuscar=boton("Buscar",AZUL);
+    btnBuscar.setOnClickListener(v->{
+      filtroTexto=buscar.getText().toString();
+      int sel=tipoF.getSelectedItemPosition(); filtroTipo=sel==0?-1:(sel==1?0:1);
+      filtroCategoria=catF.getSelectedItemPosition()==0?"":(String)catF.getSelectedItem();
+      mostrar();
+    });
+    Button btnLimpiar=boton("Limpiar",GRIS);
+    btnLimpiar.setOnClickListener(v->{ filtroTexto=""; filtroTipo=-1; filtroCategoria=""; mostrar(); });
+    LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(0,dp(48),1); blp.rightMargin=dp(8);
+    filaBotones.addView(btnBuscar,blp);
+    filaBotones.addView(btnLimpiar,new LinearLayout.LayoutParams(0,dp(48),1));
+    buscador.addView(filaBotones);
+    contenido.addView(buscador);
+    List<Object[]> todos=leer("",null), ms=new ArrayList<>();
+    for(Object[] m:todos)
+      if(Funciones21.coincideFiltro((int)m[1],(String)m[3],(String)m[4],(String)m[5],
+          filtroTexto,filtroTipo,filtroCategoria)) ms.add(m);
+    boolean filtrando=!filtroTexto.trim().isEmpty()||filtroTipo>=0||!filtroCategoria.isEmpty();
+    contenido.addView(texto(filtrando?ms.size()+" de "+todos.size()+" movimientos"
+      :todos.size()+" movimientos",14,GRIS,false));
+    if(ms.isEmpty()) contenido.addView(texto(filtrando
+      ?"Nada coincide con ese filtro. Prueba Limpiar.":"Aún no hay movimientos.",15,GRIS,false));
     for(Object[] m:ms) fila(m);
   }
-  String icono(String cat){ if(cat==null) return "📌"; switch(cat){case "Comida":return "🍔";case "Transporte":return "🚗";case "Casa":return "🏠";case "Salud":return "💊";case "Escuela":return "🎓";case "Trabajo":return "💼";case "Ventas":return "🛒";case "Sueldo":return "💵";case "Honorarios":return "🧾";case "Beca":return "🏅";case "Reembolso":return "↩️";case "Intereses":return "🏦";case "Renta":return "🔑";case "Capital inicial":return "🌱";case "Otro ingreso":return "💰";default:return "📌";} }
-  int colorCat(String cat){ if(cat==null) return 0xFFF2C94C; switch(cat){case "Comida":return 0xFFF2994A;case "Transporte":return 0xFF2E6BC4;case "Casa":return 0xFF9B51E0;case "Salud":return 0xFFE05252;case "Escuela":return 0xFF00A8A8;case "Trabajo":return 0xFF5B7186;case "Ventas":return 0xFF1E9E6A;case "Sueldo":return 0xFF27AE60;case "Honorarios":return 0xFF2F80ED;case "Beca":return 0xFFBB6BD9;case "Reembolso":return 0xFF56CCF2;case "Intereses":return 0xFF219653;case "Renta":return 0xFFF2994A;case "Capital inicial":return 0xFF6FCF97;case "Otro ingreso":return 0xFFD9A404;default:return 0xFFF2C94C;} }
+  String icono(String cat){ if(cat==null) return "📌";
+    String per=iconosPersonalizados.get(cat); if(per!=null) return per;
+    switch(cat){case "Comida":return "🍔";case "Transporte":return "🚗";case "Casa":return "🏠";case "Salud":return "💊";case "Escuela":return "🎓";case "Trabajo":return "💼";case "Ventas":return "🛒";case "Sueldo":return "💵";case "Honorarios":return "🧾";case "Beca":return "🏅";case "Reembolso":return "↩️";case "Intereses":return "🏦";case "Renta":return "🔑";case "Capital inicial":return "🌱";case "Otro ingreso":return "💰";default:return "📌";} }
+  int colorCat(String cat){ if(cat==null) return 0xFFF2C94C;
+    Integer per=coloresPersonalizados.get(cat); if(per!=null) return per;
+    switch(cat){case "Comida":return 0xFFF2994A;case "Transporte":return 0xFF2E6BC4;case "Casa":return 0xFF9B51E0;case "Salud":return 0xFFE05252;case "Escuela":return 0xFF00A8A8;case "Trabajo":return 0xFF5B7186;case "Ventas":return 0xFF1E9E6A;case "Sueldo":return 0xFF27AE60;case "Honorarios":return 0xFF2F80ED;case "Beca":return 0xFFBB6BD9;case "Reembolso":return 0xFF56CCF2;case "Intereses":return 0xFF219653;case "Renta":return 0xFFF2994A;case "Capital inicial":return 0xFF6FCF97;case "Otro ingreso":return 0xFFD9A404;default:return 0xFFF2C94C;} }
   class DonaView extends View{ Map<String,Long> datos; DonaView(Map<String,Long> d){super(MainActivity.this);datos=d;}
     protected void onDraw(Canvas cv){ super.onDraw(cv); long total=0; for(long v:datos.values())total+=v;
       Paint pt=new Paint(Paint.ANTI_ALIAS_FLAG); pt.setStyle(Paint.Style.STROKE); pt.setStrokeWidth(dp(28));
@@ -333,6 +391,10 @@ public class MainActivity extends Activity {
     c.addView(h); c.setOnClickListener(v->formulario(m)); contenido.addView(c);
   }
   void analisis(){
+    tarjetaAhorro();
+    seccionPresupuestos();
+    Button btnPdf=boton("📄 Guardar resumen mensual en PDF",ACENTO);
+    btnPdf.setOnClickListener(v->guardarPdfMes()); contenido.addView(btnPdf);
     Calendar cal=Calendar.getInstance(); cal.add(Calendar.DAY_OF_YEAR,-6);
     String desde=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(cal.getTime());
     bloqueBalance("ÚLTIMOS 7 DÍAS",leer("WHERE fecha>=?",new String[]{desde}));
@@ -345,7 +407,8 @@ public class MainActivity extends Activity {
     contenido.addView(texto(titulo,18,TEXTO,true));
     Map<String,Long> por=new TreeMap<>(); long max=1;
     for(Object[] m:leer("WHERE tipo=? AND substr(fecha,1,7)=?",new String[]{""+tipo,hoy().substring(0,7)})){
-      String cat=Calculos.categoriaMigrada(tipo,(String)m[3]);
+      String cat=esPersonalizada(tipo,(String)m[3])?(String)m[3]
+        :Calculos.categoriaMigrada(tipo,(String)m[3]);
       long v=por.getOrDefault(cat,0L)+(long)m[2]; por.put(cat,v); max=Math.max(max,v);
     }
     if(por.isEmpty()) contenido.addView(texto(vacio,15,GRIS,false));
@@ -387,8 +450,9 @@ public class MainActivity extends Activity {
     fecha.setFocusable(false); fecha.setClickable(true);
     fecha.setOnClickListener(v->elegirFecha(fecha));
     int tipoInicial=m!=null?(int)m[1]:(tipoPreset>=0?tipoPreset:0);
-    String catInicial=m!=null?Calculos.categoriaMigrada(tipoInicial,(String)m[3])
-                             :Calculos.categoriasDe(tipoInicial)[0];
+    String catInicial=m!=null?(esPersonalizada(tipoInicial,(String)m[3])?(String)m[3]
+        :Calculos.categoriaMigrada(tipoInicial,(String)m[3]))
+                             :categoriasDe(tipoInicial)[0];
     tipo.setSelection(tipoInicial);
     if(m!=null){ monto.setText(String.format(Locale.US,"%.2f",(long)m[2]/100.0));
       nota.setText((String)m[4]);
@@ -398,11 +462,11 @@ public class MainActivity extends Activity {
     // reconstruyen el selector y las tarjetas (3 columnas, icono+nombre).
     LinearLayout zonaCats=new LinearLayout(this); zonaCats.setOrientation(LinearLayout.VERTICAL);
     List<Button> chips=new ArrayList<>();
-    String[][] catsActual={Calculos.categoriasDe(tipoInicial)};
+    String[][] catsActual={categoriasDe(tipoInicial)};
     int[] tipoActual={-1};
     java.util.function.BiConsumer<Integer,String> aplicarTipo=(t,catDeseada)->{
       tipoActual[0]=t;
-      String[] cats=Calculos.categoriasDe(t); catsActual[0]=cats;
+      String[] cats=categoriasDe(t); catsActual[0]=cats;
       cat.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,cats));
       int idx=catDeseada==null?-1:Arrays.asList(cats).indexOf(catDeseada);
       cat.setSelection(idx>=0?idx:0);
@@ -451,12 +515,14 @@ public class MainActivity extends Activity {
           if(!fechaIsoValida(fechaIso)) throw new IllegalArgumentException("Fecha inválida, usa dd/mm/aa");
           int tipoSel=tipo.getSelectedItemPosition();
           String catSel=(String)cat.getSelectedItem();
-          if(!Calculos.categoriaValida(tipoSel,catSel))
+          if(!categoriaValida21(tipoSel,catSel))
             throw new IllegalArgumentException("Elige una categoría de "+(tipoSel==1?"ingreso":"egreso"));
           ContentValues v=new ContentValues(); v.put("tipo",tipoSel); v.put("monto",cent);
           v.put("categoria",catSel); v.put("nota",nota.getText().toString().trim()); v.put("fecha",fechaIso);
           if(m==null) db.insert("movimientos",null,v); else db.update("movimientos",v,"id=?",new String[]{""+m[0]});
-          mostrar(); Toast.makeText(this,"Guardado ✅",Toast.LENGTH_SHORT).show();
+          mostrar();
+          String alerta=m==null&&tipoSel==0?alertaPresupuestoDe(catSel):null;
+          Toast.makeText(this,alerta==null?"Guardado ✅":"Guardado ✅ "+alerta,Toast.LENGTH_LONG).show();
         }catch(Exception e){ registrarError("guardar movimiento",e);
           Toast.makeText(this,e.getMessage()==null?"Revisa los datos":e.getMessage(),Toast.LENGTH_LONG).show(); }
       }).setNegativeButton("Cancelar",null);
@@ -470,6 +536,488 @@ public class MainActivity extends Activity {
       .append(String.format(Locale.US,"%.2f",(long)m[2]/100.0)).append('\n');
     Intent i=new Intent(Intent.ACTION_SEND); i.setType("text/csv"); i.putExtra(Intent.EXTRA_SUBJECT,"gastos-diarios.csv"); i.putExtra(Intent.EXTRA_TEXT,sb.toString());
     omitirBloqueo=true; startActivity(Intent.createChooser(i,"Exportar CSV"));
+  }
+
+  // ---------- v2.1: presupuestos, ahorro, recurrentes, categorías, CSV, PDF ----------
+  /** Tablas aditivas v2.1: no se toca movimientos, datos anteriores intactos. */
+  void crearTablas21(){
+    try{
+      db.execSQL("CREATE TABLE IF NOT EXISTS presupuestos(categoria TEXT PRIMARY KEY,limite INTEGER)");
+      db.execSQL("CREATE TABLE IF NOT EXISTS recurrentes(id INTEGER PRIMARY KEY AUTOINCREMENT,tipo INTEGER,monto INTEGER,categoria TEXT,nota TEXT,frecuencia TEXT,proxima TEXT,activo INTEGER)");
+      db.execSQL("CREATE TABLE IF NOT EXISTS categorias_personalizadas(nombre TEXT,tipo INTEGER,icono TEXT,color INTEGER,PRIMARY KEY(nombre,tipo))");
+      db.execSQL("CREATE TABLE IF NOT EXISTS ahorros(id INTEGER PRIMARY KEY AUTOINCREMENT,mes TEXT,monto INTEGER,nota TEXT,fecha TEXT)");
+    }catch(Exception e){ registrarError("crear tablas v2.1",e); }
+  }
+  void cargarCategoriasPersonalizadas(){
+    iconosPersonalizados.clear(); coloresPersonalizados.clear();
+    Cursor c=null;
+    try{
+      c=db.rawQuery("SELECT nombre,icono,color FROM categorias_personalizadas",null);
+      while(c.moveToNext()){
+        iconosPersonalizados.put(c.getString(0),c.getString(1));
+        coloresPersonalizados.put(c.getString(0),c.getInt(2));
+      }
+    }catch(Exception e){ registrarError("cargar categorías personalizadas",e); }
+    finally{ if(c!=null) c.close(); }
+  }
+  boolean esPersonalizada(int tipo,String nombre){
+    if(nombre==null) return false;
+    Cursor c=null;
+    try{
+      c=db.rawQuery("SELECT 1 FROM categorias_personalizadas WHERE nombre=? AND tipo=?",
+        new String[]{nombre,""+tipo});
+      return c.moveToFirst();
+    }catch(Exception e){ return false; }
+    finally{ if(c!=null) c.close(); }
+  }
+  boolean categoriaValida21(int tipo,String nombre){
+    return Calculos.categoriaValida(tipo,nombre)||esPersonalizada(tipo,nombre);
+  }
+  String[] categoriasDe(int tipo){
+    List<String> r=new ArrayList<>(Arrays.asList(Calculos.categoriasDe(tipo)));
+    Cursor c=null;
+    try{
+      c=db.rawQuery("SELECT nombre FROM categorias_personalizadas WHERE tipo=? ORDER BY nombre",
+        new String[]{""+tipo});
+      while(c.moveToNext()) if(!r.contains(c.getString(0))) r.add(c.getString(0));
+    }catch(Exception e){ registrarError("listar categorías",e); }
+    finally{ if(c!=null) c.close(); }
+    return r.toArray(new String[0]);
+  }
+  long sumaMes(int tipo,String categoria){
+    long total=0;
+    for(Object[] m:leer("WHERE tipo=? AND substr(fecha,1,7)=?",
+        new String[]{""+tipo,hoy().substring(0,7)})){
+      String cat=esPersonalizada(tipo,(String)m[3])?(String)m[3]
+        :Calculos.categoriaMigrada(tipo,(String)m[3]);
+      if(categoria==null||categoria.equals(cat)) total+=(long)m[2];
+    }
+    return total;
+  }
+  Map<String,Long> presupuestos(){
+    Map<String,Long> r=new TreeMap<>(); Cursor c=null;
+    try{
+      c=db.rawQuery("SELECT categoria,limite FROM presupuestos ORDER BY categoria",null);
+      while(c.moveToNext()) r.put(c.getString(0),c.getLong(1));
+    }catch(Exception e){ registrarError("leer presupuestos",e); }
+    finally{ if(c!=null) c.close(); }
+    return r;
+  }
+  String alertaPresupuestoDe(String categoria){
+    Long limite=presupuestos().get(categoria);
+    if(limite==null) return null;
+    long usado=sumaMes(0,categoria);
+    int nivel=Funciones21.nivelAlerta(usado,limite);
+    if(nivel==2) return "⚠️ Presupuesto de "+categoria+" alcanzado: "
+      +Calculos.dinero(usado)+" de "+Calculos.dinero(limite);
+    if(nivel==1) return "⚠️ "+categoria+" va al "+Funciones21.porcentaje(usado,limite)
+      +"% de su presupuesto";
+    return null;
+  }
+  void alertasPresupuesto(){
+    for(Map.Entry<String,Long> e:presupuestos().entrySet()){
+      String alerta=alertaPresupuestoDe(e.getKey());
+      if(alerta==null) continue;
+      LinearLayout c=tarjeta();
+      c.addView(texto(alerta,15,ROJO,true));
+      contenido.addView(c);
+    }
+  }
+  void seccionPresupuestos(){
+    Map<String,Long> pres=presupuestos();
+    if(pres.isEmpty()) return;
+    contenido.addView(texto("Presupuestos del mes",18,TEXTO,true));
+    for(Map.Entry<String,Long> e:pres.entrySet()){
+      long usado=sumaMes(0,e.getKey());
+      int pct=Funciones21.porcentaje(usado,e.getValue());
+      int nivel=Funciones21.nivelAlerta(usado,e.getValue());
+      LinearLayout c=tarjeta();
+      c.addView(texto(icono(e.getKey())+" "+e.getKey()+"   "+Calculos.dinero(usado)
+        +" / "+Calculos.dinero(e.getValue())+"  ("+pct+"%)",16,
+        nivel==2?ROJO:(nivel==1?0xFFB45309:TEXTO),true));
+      View barra=new View(this);
+      GradientDrawable g=new GradientDrawable();
+      g.setColor(nivel==2?ROJO:(nivel==1?0xFFF2994A:VERDE)); g.setCornerRadius(dp(6));
+      barra.setBackground(g);
+      int anchoMax=getResources().getDisplayMetrics().widthPixels-dp(80);
+      barra.setLayoutParams(new LinearLayout.LayoutParams(
+        Math.max(dp(12),anchoMax*Math.min(100,pct)/100),dp(14)));
+      c.addView(barra);
+      if(nivel>0) c.addView(texto(nivel==2?"⚠️ Presupuesto alcanzado o excedido"
+        :"⚠️ Cerca del límite (80% o más)",13,ROJO,true));
+      contenido.addView(c);
+    }
+  }
+  // ----- Ahorro -----
+  long metaAhorro(){ return prefs.getLong("meta_ahorro_centavos",0); }
+  long apartadoMes(){
+    long total=0; Cursor c=null;
+    try{
+      c=db.rawQuery("SELECT COALESCE(SUM(monto),0) FROM ahorros WHERE mes=?",
+        new String[]{hoy().substring(0,7)});
+      if(c.moveToFirst()) total=c.getLong(0);
+    }catch(Exception e){ registrarError("leer ahorro",e); }
+    finally{ if(c!=null) c.close(); }
+    return total;
+  }
+  void tarjetaAhorro(){
+    long meta=metaAhorro(), apartado=apartadoMes();
+    LinearLayout c=tarjeta();
+    c.addView(texto("🐷 Meta de ahorro · "+Funciones21.nombreMes(hoy().substring(0,7)),17,TEXTO,true));
+    if(meta<=0){
+      c.addView(texto("Aún sin meta. Pon una y aparta desde tus ingresos.",14,GRIS,false));
+    }else{
+      int pct=Funciones21.progresoAhorro(meta,apartado);
+      c.addView(texto(Calculos.dinero(apartado)+" de "+Calculos.dinero(meta)+"  ("+pct+"%)",
+        20,pct>=100?VERDE:AZUL,true));
+      View barra=new View(this);
+      GradientDrawable g=new GradientDrawable(); g.setColor(VERDE); g.setCornerRadius(dp(6));
+      barra.setBackground(g);
+      int anchoMax=getResources().getDisplayMetrics().widthPixels-dp(80);
+      barra.setLayoutParams(new LinearLayout.LayoutParams(
+        Math.max(dp(12),anchoMax*pct/100),dp(14)));
+      c.addView(barra);
+      long falta=Funciones21.faltante(meta,apartado);
+      long balanceMes=totales(leer("WHERE substr(fecha,1,7)=?",
+        new String[]{hoy().substring(0,7)}))[2];
+      c.addView(texto(falta>0?"Te faltan "+Calculos.dinero(falta)
+          :"🎉 Meta alcanzada este mes",15,TEXTO,true));
+      c.addView(texto("Balance del mes tras apartado: "
+        +Calculos.dinero(balanceMes-apartado),13,GRIS,false));
+    }
+    LinearLayout fila=new LinearLayout(this);
+    Button apartar=boton("Apartar",VERDE); apartar.setOnClickListener(v->dialogoApartar());
+    Button metaBtn=boton(meta>0?"Cambiar meta":"Poner meta",AZUL);
+    metaBtn.setOnClickListener(v->dialogoMetaAhorro());
+    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1); lp.rightMargin=dp(8);
+    fila.addView(apartar,lp); fila.addView(metaBtn,new LinearLayout.LayoutParams(0,dp(48),1));
+    c.addView(fila);
+    contenido.addView(c);
+  }
+  void dialogoMetaAhorro(){
+    EditText monto=new EditText(this);
+    monto.setHint("Meta mensual, ej. 1000"); monto.setInputType(8194);
+    if(metaAhorro()>0) monto.setText(String.format(Locale.US,"%.2f",metaAhorro()/100.0));
+    new AlertDialog.Builder(this).setTitle("🐷 Meta de ahorro mensual").setView(monto)
+      .setPositiveButton("Guardar",(x,w)->{
+        try{
+          long cent=Calculos.parsearMonto(monto.getText().toString());
+          prefs.edit().putLong("meta_ahorro_centavos",cent).apply();
+          mostrar(); Toast.makeText(this,"Meta guardada 🐷",Toast.LENGTH_SHORT).show();
+        }catch(Exception e){ Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show(); }
+      })
+      .setNeutralButton("Quitar meta",(x,w)->{
+        prefs.edit().remove("meta_ahorro_centavos").apply(); mostrar(); })
+      .setNegativeButton("Cancelar",null).show();
+  }
+  void dialogoApartar(){
+    LinearLayout f=new LinearLayout(this); f.setOrientation(LinearLayout.VERTICAL);
+    f.setPadding(dp(20),dp(10),dp(20),dp(4));
+    EditText monto=new EditText(this); monto.setHint("Cantidad a apartar"); monto.setInputType(8194);
+    EditText nota=new EditText(this); nota.setHint("Nota (opcional)");
+    f.addView(monto); f.addView(nota);
+    new AlertDialog.Builder(this).setTitle("🐷 Apartar para tu meta").setView(f)
+      .setPositiveButton("Apartar",(x,w)->{
+        try{
+          long cent=Calculos.parsearMonto(monto.getText().toString());
+          ContentValues v=new ContentValues();
+          v.put("mes",hoy().substring(0,7)); v.put("monto",cent);
+          v.put("nota",nota.getText().toString().trim()); v.put("fecha",hoy());
+          db.insert("ahorros",null,v);
+          mostrar();
+          long falta=Funciones21.faltante(metaAhorro(),apartadoMes());
+          Toast.makeText(this,metaAhorro()>0&&falta==0?"🎉 Meta alcanzada":"Apartado 🐷",
+            Toast.LENGTH_LONG).show();
+        }catch(Exception e){ registrarError("apartar ahorro",e);
+          Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show(); }
+      }).setNegativeButton("Cancelar",null).show();
+  }
+  // ----- Recurrentes -----
+  /** Registra los recurrentes vencidos y avanza su próxima fecha. */
+  void generarRecurrentesVencidos(){
+    try{
+      Cursor c=db.rawQuery(
+        "SELECT id,tipo,monto,categoria,nota,frecuencia,proxima FROM recurrentes WHERE activo=1",null);
+      List<Object[]> filas=new ArrayList<>();
+      while(c.moveToNext()) filas.add(new Object[]{c.getLong(0),c.getInt(1),c.getLong(2),
+        c.getString(3),c.getString(4),c.getString(5),c.getString(6)});
+      c.close();
+      int generados=0;
+      db.beginTransaction();
+      try{
+        for(Object[] r:filas){
+          String proxima=(String)r[6]; int vueltas=0;
+          while(Funciones21.vencido(proxima,hoy())&&vueltas<60){
+            ContentValues v=new ContentValues();
+            v.put("tipo",(int)r[1]); v.put("monto",(long)r[2]);
+            v.put("categoria",(String)r[3]); v.put("nota",(String)r[4]);
+            v.put("fecha",proxima);
+            db.insert("movimientos",null,v);
+            generados++; vueltas++;
+            proxima=Funciones21.siguienteFecha(proxima,(String)r[5]);
+          }
+          if(vueltas>0){
+            ContentValues u=new ContentValues(); u.put("proxima",proxima);
+            db.update("recurrentes",u,"id=?",new String[]{""+r[0]});
+          }
+        }
+        db.setTransactionSuccessful();
+      } finally { db.endTransaction(); }
+      if(generados>0) Toast.makeText(this,
+        "🔁 "+generados+" movimiento(s) recurrente(s) registrados",Toast.LENGTH_LONG).show();
+    }catch(Exception e){ registrarError("generar recurrentes",e); }
+  }
+  List<Object[]> leerRecurrentes(){
+    List<Object[]> r=new ArrayList<>(); Cursor c=null;
+    try{
+      c=db.rawQuery("SELECT id,tipo,monto,categoria,nota,frecuencia,proxima,activo "
+        +"FROM recurrentes ORDER BY activo DESC,proxima",null);
+      while(c.moveToNext()) r.add(new Object[]{c.getLong(0),c.getInt(1),c.getLong(2),
+        c.getString(3),c.getString(4),c.getString(5),c.getString(6),c.getInt(7)});
+    }catch(Exception e){ registrarError("leer recurrentes",e); }
+    finally{ if(c!=null) c.close(); }
+    return r;
+  }
+  void dialogoRecurrente(Object[] rec){
+    LinearLayout f=new LinearLayout(this); f.setOrientation(LinearLayout.VERTICAL);
+    f.setPadding(dp(20),dp(10),dp(20),dp(4));
+    Spinner tipo=new Spinner(this);
+    tipo.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+      new String[]{"⬇ Egreso","⬆ Ingreso"}));
+    EditText monto=new EditText(this); monto.setHint("Monto"); monto.setInputType(8194);
+    Spinner cat=new Spinner(this);
+    EditText nota=new EditText(this); nota.setHint("Nota (opcional)");
+    Spinner frecuencia=new Spinner(this);
+    frecuencia.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+      new String[]{"semanal","quincenal","mensual"}));
+    EditText fecha=new EditText(this); fecha.setTag(hoy());
+    fecha.setText(Calculos.fechaVisible(hoy())); fecha.setHint("Próxima fecha dd/mm/aa");
+    fecha.setFocusable(false); fecha.setClickable(true);
+    fecha.setOnClickListener(v->elegirFecha(fecha));
+    int tipoInicial=rec!=null?(int)rec[1]:0;
+    tipo.setSelection(tipoInicial);
+    java.util.function.Consumer<Integer> aplicarCat=t->{
+      String[] cats=categoriasDe(t);
+      cat.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,cats));
+      if(rec!=null&&(int)rec[1]==t){
+        int idx=Arrays.asList(cats).indexOf((String)rec[3]);
+        if(idx>=0) cat.setSelection(idx);
+      }
+    };
+    aplicarCat.accept(tipoInicial);
+    tipo.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+      public void onItemSelected(AdapterView<?> p,View v,int pos,long id){ aplicarCat.accept(pos); }
+      public void onNothingSelected(AdapterView<?> p){}
+    });
+    if(rec!=null){
+      monto.setText(String.format(Locale.US,"%.2f",(long)rec[2]/100.0));
+      nota.setText((String)rec[4]);
+      frecuencia.setSelection(Arrays.asList("semanal","quincenal","mensual").indexOf((String)rec[5]));
+      fecha.setTag((String)rec[6]); fecha.setText(Calculos.fechaVisible((String)rec[6]));
+    }
+    f.addView(tipo); f.addView(monto); f.addView(cat); f.addView(nota);
+    f.addView(texto("Frecuencia",14,GRIS,false)); f.addView(frecuencia);
+    f.addView(texto("Próxima vez",14,GRIS,false)); f.addView(fecha);
+    ScrollView sc=new ScrollView(this); sc.addView(f);
+    AlertDialog.Builder d=new AlertDialog.Builder(this)
+      .setTitle(rec==null?"🔁 Nuevo recurrente":"🔁 Editar recurrente").setView(sc)
+      .setPositiveButton("Guardar",(x,w)->{
+        try{
+          long cent=Calculos.parsearMonto(monto.getText().toString());
+          String fechaIso=fecha.getTag() instanceof String?(String)fecha.getTag():"";
+          if(!fechaIsoValida(fechaIso)) throw new IllegalArgumentException("Fecha inválida");
+          ContentValues v=new ContentValues();
+          v.put("tipo",tipo.getSelectedItemPosition()); v.put("monto",cent);
+          v.put("categoria",(String)cat.getSelectedItem());
+          v.put("nota",nota.getText().toString().trim());
+          v.put("frecuencia",(String)frecuencia.getSelectedItem());
+          v.put("proxima",fechaIso); v.put("activo",1);
+          if(rec==null) db.insert("recurrentes",null,v);
+          else db.update("recurrentes",v,"id=?",new String[]{""+rec[0]});
+          generarRecurrentesVencidos(); mostrar();
+          Toast.makeText(this,"Recurrente guardado 🔁",Toast.LENGTH_SHORT).show();
+        }catch(Exception e){ registrarError("guardar recurrente",e);
+          Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show(); }
+      }).setNegativeButton("Cancelar",null);
+    if(rec!=null) d.setNeutralButton("Borrar",(x,w)->{
+      db.delete("recurrentes","id=?",new String[]{""+rec[0]}); mostrar(); });
+    d.show();
+  }
+  // ----- CSV importar / restaurar -----
+  void elegirCsv(int modo){
+    modoImportacion=modo;
+    Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+    i.addCategory(Intent.CATEGORY_OPENABLE);
+    i.setType("*/*");
+    i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/csv","text/plain","text/comma-separated-values"});
+    omitirBloqueo=true;
+    try{ startActivityForResult(i,REQ_IMPORTAR_CSV); }
+    catch(Exception e){ registrarError("abrir selector CSV",e);
+      Toast.makeText(this,"No se pudo abrir el selector de archivos",Toast.LENGTH_LONG).show(); }
+  }
+  protected void onActivityResult(int req,int res,Intent data){
+    super.onActivityResult(req,res,data);
+    if(res!=RESULT_OK||data==null||data.getData()==null) return;
+    if(req==REQ_IMPORTAR_CSV) importarCsv(data.getData());
+    else if(req==REQ_PDF_MES) escribirPdfMes(data.getData());
+  }
+  void importarCsv(Uri uri){
+    new Thread(()->{
+      String textoCsv=null; String error=null;
+      try(InputStream in=getContentResolver().openInputStream(uri)){
+        textoCsv=leerTodo(in);
+      }catch(Exception e){ registrarError("leer CSV importado",e); error=e.getMessage(); }
+      final String textoF=textoCsv,errorF=error;
+      runOnUiThread(()->{
+        if(errorF!=null||textoF==null){ dialogo("Importar CSV","No se pudo leer el archivo."); return; }
+        Funciones21.ResultadoCsv r=Funciones21.parsearCsv(textoF);
+        if(r.filas.isEmpty()){
+          dialogo("Importar CSV","Sin movimientos válidos.\n"
+            +String.join("\n",r.errores));
+          return;
+        }
+        String resumen="Movimientos válidos: "+r.filas.size()
+          +(r.errores.isEmpty()?"":"\nErrores (se omiten):\n"+String.join("\n",r.errores))
+          +(modoImportacion==1
+            ?"\n\n⚠️ RESTAURAR reemplaza TODOS tus movimientos actuales por los del archivo."
+            :"\n\nSe agregan sin duplicar los que ya existan iguales.");
+        new AlertDialog.Builder(this)
+          .setTitle(modoImportacion==1?"Restaurar CSV":"Importar CSV")
+          .setMessage(resumen)
+          .setPositiveButton(modoImportacion==1?"Sí, restaurar":"Importar",
+            (x,w)->aplicarImportacion(r))
+          .setNegativeButton("Cancelar",null).show();
+      });
+    }).start();
+  }
+  void aplicarImportacion(Funciones21.ResultadoCsv r){
+    try{
+      Set<String> existentes=new HashSet<>();
+      if(modoImportacion==0)
+        for(Object[] m:leer("",null))
+          existentes.add(m[5]+"|"+m[1]+"|"+m[2]+"|"+m[3]+"|"+m[4]);
+      int agregados=0,omitidos=0;
+      db.beginTransaction();
+      try{
+        if(modoImportacion==1) db.delete("movimientos",null,null);
+        for(Funciones21.FilaCsv fila:r.filas){
+          if(modoImportacion==0&&existentes.contains(fila.clave())){ omitidos++; continue; }
+          if(!categoriaValida21(fila.tipo,fila.categoria)){
+            ContentValues cv=new ContentValues();
+            cv.put("nombre",fila.categoria); cv.put("tipo",fila.tipo);
+            cv.put("icono","📌"); cv.put("color",0xFFF2C94C);
+            db.insertWithOnConflict("categorias_personalizadas",null,cv,
+              SQLiteDatabase.CONFLICT_IGNORE);
+          }
+          ContentValues v=new ContentValues();
+          v.put("tipo",fila.tipo); v.put("monto",fila.monto);
+          v.put("categoria",fila.categoria); v.put("nota",fila.nota);
+          v.put("fecha",fila.fecha);
+          db.insert("movimientos",null,v);
+          existentes.add(fila.clave()); agregados++;
+        }
+        db.setTransactionSuccessful();
+      } finally { db.endTransaction(); }
+      cargarCategoriasPersonalizadas(); mostrar();
+      dialogo(modoImportacion==1?"Restaurado ✅":"Importado ✅",
+        "Agregados: "+agregados+(omitidos>0?"\nDuplicados omitidos: "+omitidos:"")
+        +(r.errores.isEmpty()?"":"\nCon error (omitidos): "+r.errores.size()));
+    }catch(Exception e){ registrarError("aplicar importación CSV",e);
+      dialogo("Importar CSV","No se pudo importar: "+e.getMessage()); }
+  }
+  // ----- PDF resumen mensual -----
+  void guardarPdfMes(){
+    Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+    i.addCategory(Intent.CATEGORY_OPENABLE);
+    i.setType("application/pdf");
+    i.putExtra(Intent.EXTRA_TITLE,"resumen-"+hoy().substring(0,7)+".pdf");
+    omitirBloqueo=true;
+    try{ startActivityForResult(i,REQ_PDF_MES); }
+    catch(Exception e){ registrarError("crear PDF",e);
+      Toast.makeText(this,"No se pudo crear el PDF",Toast.LENGTH_LONG).show(); }
+  }
+  List<String> lineasResumenMes(){
+    String mes=hoy().substring(0,7);
+    List<Object[]> ms=leer("WHERE substr(fecha,1,7)=?",new String[]{mes});
+    long[] t=totales(ms);
+    List<String> lineas=new ArrayList<>();
+    lineas.add("GASTOS DIARIOS · Resumen de "+Funciones21.nombreMes(mes));
+    lineas.add("Generado el "+Calculos.fechaVisible(hoy())+" · v"+VERSION);
+    lineas.add("");
+    lineas.add("Ingresos:  "+Calculos.dinero(t[0]));
+    lineas.add("Egresos:   "+Calculos.dinero(t[1]));
+    lineas.add("Balance:   "+Calculos.dinero(t[2]));
+    if(metaAhorro()>0){
+      lineas.add("Meta de ahorro: "+Calculos.dinero(metaAhorro())
+        +" · Apartado: "+Calculos.dinero(apartadoMes())
+        +" ("+Funciones21.progresoAhorro(metaAhorro(),apartadoMes())+"%)"
+        +" · Faltan: "+Calculos.dinero(Funciones21.faltante(metaAhorro(),apartadoMes())));
+    }
+    Map<String,Long> pres=presupuestos();
+    if(!pres.isEmpty()){
+      lineas.add(""); lineas.add("PRESUPUESTOS");
+      for(Map.Entry<String,Long> e:pres.entrySet()){
+        long usado=sumaMes(0,e.getKey());
+        lineas.add(e.getKey()+": "+Calculos.dinero(usado)+" / "
+          +Calculos.dinero(e.getValue())+" ("+Funciones21.porcentaje(usado,e.getValue())+"%)");
+      }
+    }
+    for(int tipo=1;tipo>=0;tipo--){
+      Map<String,Long> por=new TreeMap<>();
+      for(Object[] m:ms) if((int)m[1]==tipo){
+        String cat=esPersonalizada(tipo,(String)m[3])?(String)m[3]
+          :Calculos.categoriaMigrada(tipo,(String)m[3]);
+        por.put(cat,por.getOrDefault(cat,0L)+(long)m[2]);
+      }
+      if(por.isEmpty()) continue;
+      lineas.add(""); lineas.add(tipo==1?"INGRESOS POR CATEGORÍA":"EGRESOS POR CATEGORÍA");
+      for(Map.Entry<String,Long> e:por.entrySet())
+        lineas.add(e.getKey()+": "+Calculos.dinero(e.getValue()));
+    }
+    lineas.add(""); lineas.add("MOVIMIENTOS ("+ms.size()+")");
+    List<Object[]> ordenados=new ArrayList<>(ms);
+    Collections.reverse(ordenados);
+    for(Object[] m:ordenados)
+      lineas.add(Calculos.fechaVisible((String)m[5])+"  "
+        +((int)m[1]==1?"+":"-")+Calculos.dinero((long)m[2])+"  "+m[3]
+        +(((String)m[4]).isEmpty()?"":" · "+m[4]));
+    return lineas;
+  }
+  void escribirPdfMes(Uri uri){
+    try{
+      List<String> lineas=lineasResumenMes();
+      PdfDocument doc=new PdfDocument();
+      Paint titulo=new Paint(Paint.ANTI_ALIAS_FLAG);
+      titulo.setTextSize(20); titulo.setTypeface(Typeface.DEFAULT_BOLD); titulo.setColor(AZUL);
+      Paint cuerpo=new Paint(Paint.ANTI_ALIAS_FLAG);
+      cuerpo.setTextSize(12); cuerpo.setColor(0xFF111827);
+      int porPagina=42, pagina=1;
+      for(int desde=0;desde<lineas.size()||desde==0;desde+=porPagina){
+        PdfDocument.PageInfo info=new PdfDocument.PageInfo.Builder(595,842,pagina++).create();
+        PdfDocument.Page page=doc.startPage(info);
+        Canvas cv=page.getCanvas();
+        float y=56;
+        for(int i=desde;i<Math.min(lineas.size(),desde+porPagina);i++){
+          String linea=lineas.get(i);
+          boolean esTitulo=i==0;
+          boolean esSeccion=linea.equals(linea.toUpperCase(Locale.ROOT))
+            &&linea.length()>3&&!linea.startsWith("GASTOS");
+          Paint p=esTitulo?titulo:cuerpo;
+          if(esSeccion) p.setTypeface(Typeface.DEFAULT_BOLD); else if(!esTitulo) p.setTypeface(Typeface.DEFAULT);
+          String visible=linea.length()>92?linea.substring(0,92)+"…":linea;
+          cv.drawText(visible,44,y,p);
+          y+=esTitulo?30:17;
+        }
+        doc.finishPage(page);
+        if(desde+porPagina>=lineas.size()) break;
+      }
+      try(OutputStream out=getContentResolver().openOutputStream(uri)){
+        doc.writeTo(out);
+      }
+      doc.close();
+      Toast.makeText(this,"PDF guardado 📄",Toast.LENGTH_LONG).show();
+    }catch(Exception e){ registrarError("escribir PDF mensual",e);
+      dialogo("Resumen PDF","No se pudo guardar el PDF: "+e.getMessage()); }
   }
 
   // ---------- Visualización EER de SQLite (v2.0, solo lectura) ----------
@@ -715,6 +1263,70 @@ public class MainActivity extends Activity {
     Button btnPin=boton(tienePin?"Cambiar PIN":"Configurar PIN",AZUL);
     btnPin.setOnClickListener(v->dialogoPin()); seg.addView(btnPin);
 
+    // ----- v2.1 en Configuración -----
+    LinearLayout ahorroCard=tarjetaDesplegable("ahorro","🐷 Ahorro",false);
+    ahorroCard.addView(texto(metaAhorro()>0
+      ?"Meta mensual: "+Calculos.dinero(metaAhorro())+" · Apartado este mes: "
+        +Calculos.dinero(apartadoMes())+" · Faltan "
+        +Calculos.dinero(Funciones21.faltante(metaAhorro(),apartadoMes()))
+      :"Sin meta todavía. Pon una meta mensual y aparta desde tus ingresos.",14,GRIS,false));
+    Button btnMeta=boton(metaAhorro()>0?"Cambiar meta de ahorro":"Poner meta de ahorro",AZUL);
+    btnMeta.setOnClickListener(v->dialogoMetaAhorro()); ahorroCard.addView(btnMeta);
+    Button btnApartar=boton("Apartar ahora",VERDE);
+    btnApartar.setOnClickListener(v->dialogoApartar()); ahorroCard.addView(btnApartar);
+
+    LinearLayout presCard=tarjetaDesplegable("presupuestos","🎯 Presupuestos por categoría",false);
+    presCard.addView(texto("Límite mensual por categoría de egreso. Alerta al 80% y al 100%. Toca una categoría para poner o quitar su límite.",14,GRIS,false));
+    Map<String,Long> presActuales=presupuestos();
+    for(String catPres:categoriasDe(0)){
+      Long limite=presActuales.get(catPres);
+      long usado=sumaMes(0,catPres);
+      Button filaPres=boton(icono(catPres)+" "+catPres+(limite==null
+        ?" · sin límite"
+        :" · "+Calculos.dinero(usado)+" / "+Calculos.dinero(limite)
+          +" ("+Funciones21.porcentaje(usado,limite)+"%)"),SUPERFICIE);
+      filaPres.setTextColor(TEXTO); filaPres.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+      filaPres.setOnClickListener(v->dialogoPresupuesto(catPres));
+      LinearLayout.LayoutParams plp=new LinearLayout.LayoutParams(-1,dp(48));
+      plp.setMargins(0,dp(3),0,dp(3)); presCard.addView(filaPres,plp);
+    }
+
+    LinearLayout recCard=tarjetaDesplegable("recurrentes","🔁 Recurrentes",false);
+    recCard.addView(texto("Ingresos o egresos que se repiten: se registran solos al vencer (al abrir la app).",14,GRIS,false));
+    List<Object[]> recs=leerRecurrentes();
+    if(recs.isEmpty()) recCard.addView(texto("Sin recurrentes todavía.",14,GRIS,false));
+    for(Object[] rec:recs){
+      Button filaRec=boton(((int)rec[1]==1?"⬆ ":"⬇ ")+icono((String)rec[3])+" "+rec[3]
+        +" · "+Calculos.dinero((long)rec[2])+" · "+rec[5]
+        +" · próxima "+Calculos.fechaVisible((String)rec[6]),SUPERFICIE);
+      filaRec.setTextColor(TEXTO); filaRec.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+      filaRec.setOnClickListener(v->dialogoRecurrente(rec));
+      LinearLayout.LayoutParams rlp=new LinearLayout.LayoutParams(-1,dp(52));
+      rlp.setMargins(0,dp(3),0,dp(3)); recCard.addView(filaRec,rlp);
+    }
+    Button btnRec=boton("＋ Nuevo recurrente",VERDE);
+    btnRec.setOnClickListener(v->dialogoRecurrente(null)); recCard.addView(btnRec);
+
+    LinearLayout catCard=tarjetaDesplegable("categorias","🏷️ Categorías personalizadas",false);
+    catCard.addView(texto("Crea tus propias categorías de ingreso o egreso, con icono y color. Aparecen al registrar.",14,GRIS,false));
+    Cursor cc=db.rawQuery("SELECT nombre,tipo FROM categorias_personalizadas ORDER BY tipo,nombre",null);
+    List<Object[]> personales=new ArrayList<>();
+    while(cc.moveToNext()) personales.add(new Object[]{cc.getString(0),cc.getInt(1)});
+    cc.close();
+    if(personales.isEmpty()) catCard.addView(texto("Sin categorías personalizadas todavía.",14,GRIS,false));
+    for(Object[] perCat:personales){
+      LinearLayout filaPer=new LinearLayout(this); filaPer.setGravity(Gravity.CENTER_VERTICAL);
+      filaPer.addView(texto(icono((String)perCat[0])+" "+perCat[0]
+        +" · "+((int)perCat[1]==1?"ingreso":"egreso"),15,TEXTO,false),
+        new LinearLayout.LayoutParams(0,-2,1));
+      Button borrarPer=boton("Borrar",ROJO);
+      borrarPer.setOnClickListener(v->borrarCategoriaPersonalizada((String)perCat[0],(int)perCat[1]));
+      filaPer.addView(borrarPer,new LinearLayout.LayoutParams(dp(96),dp(44)));
+      catCard.addView(filaPer);
+    }
+    Button btnCat=boton("＋ Nueva categoría",ACENTO);
+    btnCat.setOnClickListener(v->dialogoCategoriaPersonalizada()); catCard.addView(btnCat);
+
     LinearLayout act=tarjetaDesplegable("actualizaciones","⬆️ Actualizaciones",false);
     act.addView(texto("Versión instalada: "+VERSION,15,TEXTO,false));
     act.addView(texto("Novedades de esta versión (v"+VERSION+"):",14,TEXTO,true));
@@ -754,7 +1366,82 @@ public class MainActivity extends Activity {
     btnEer.setOnClickListener(v->{ pantalla="base_datos"; mostrar(); }); datos.addView(btnEer);
     datos.addView(texto("Solo lectura: muestra estructura y relaciones, sin montos ni notas.",13,GRIS,false));
     Button btnCsv=boton("Exportar CSV",AZUL); btnCsv.setOnClickListener(v->exportar()); datos.addView(btnCsv);
+    Button btnImportar=boton("Importar CSV (agregar sin duplicar)",VERDE);
+    btnImportar.setOnClickListener(v->elegirCsv(0)); datos.addView(btnImportar);
+    Button btnRestaurar=boton("Restaurar CSV (reemplaza todo)",ROJO);
+    btnRestaurar.setOnClickListener(v->elegirCsv(1)); datos.addView(btnRestaurar);
+    datos.addView(texto("Formato: fecha,tipo,categoria,nota,monto (el mismo que exporta la app). Restaurar pide confirmación y reemplaza todos los movimientos.",13,GRIS,false));
+    Button btnPdfDatos=boton("📄 Guardar resumen mensual en PDF",ACENTO);
+    btnPdfDatos.setOnClickListener(v->guardarPdfMes()); datos.addView(btnPdfDatos);
     contenido.addView(texto("Gastos Diarios v"+VERSION,13,GRIS,false));
+  }
+  void dialogoPresupuesto(String categoria){
+    EditText monto=new EditText(this);
+    monto.setHint("Límite mensual, ej. 2000"); monto.setInputType(8194);
+    Long actual=presupuestos().get(categoria);
+    if(actual!=null) monto.setText(String.format(Locale.US,"%.2f",actual/100.0));
+    new AlertDialog.Builder(this).setTitle("🎯 Presupuesto · "+categoria).setView(monto)
+      .setPositiveButton("Guardar",(x,w)->{
+        try{
+          long cent=Calculos.parsearMonto(monto.getText().toString());
+          ContentValues v=new ContentValues();
+          v.put("categoria",categoria); v.put("limite",cent);
+          db.insertWithOnConflict("presupuestos",null,v,SQLiteDatabase.CONFLICT_REPLACE);
+          mostrar(); Toast.makeText(this,"Presupuesto guardado 🎯",Toast.LENGTH_SHORT).show();
+        }catch(Exception e){ Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show(); }
+      })
+      .setNeutralButton("Quitar límite",(x,w)->{
+        db.delete("presupuestos","categoria=?",new String[]{categoria}); mostrar(); })
+      .setNegativeButton("Cancelar",null).show();
+  }
+  void dialogoCategoriaPersonalizada(){
+    LinearLayout f=new LinearLayout(this); f.setOrientation(LinearLayout.VERTICAL);
+    f.setPadding(dp(20),dp(10),dp(20),dp(4));
+    EditText nombre=new EditText(this); nombre.setHint("Nombre, ej. Mascotas");
+    Spinner tipo=new Spinner(this);
+    tipo.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+      new String[]{"⬇ Egreso","⬆ Ingreso"}));
+    String[] iconos={"📌","🐶","🎁","✈️","🎮","👕","💡","📱","🎵","⚽","🍕","🚕"};
+    Spinner iconoSel=new Spinner(this);
+    iconoSel.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,iconos));
+    String[] nombresColor={"Azul","Verde","Rojo","Naranja","Morado","Turquesa","Rosa","Dorado"};
+    int[] valoresColor={0xFF2E6BC4,0xFF1E9E6A,0xFFE05252,0xFFF2994A,0xFF9B51E0,0xFF00A8A8,0xFFEB5757,0xFFD9A404};
+    Spinner colorSel=new Spinner(this);
+    colorSel.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,nombresColor));
+    f.addView(nombre); f.addView(tipo);
+    f.addView(texto("Icono",14,GRIS,false)); f.addView(iconoSel);
+    f.addView(texto("Color",14,GRIS,false)); f.addView(colorSel);
+    new AlertDialog.Builder(this).setTitle("🏷️ Nueva categoría").setView(f)
+      .setPositiveButton("Crear",(x,w)->{
+        try{
+          String n=Funciones21.nombreCategoriaValido(nombre.getText().toString());
+          int t=tipo.getSelectedItemPosition();
+          if(categoriaValida21(t,n))
+            throw new IllegalArgumentException("Esa categoría ya existe para ese tipo");
+          ContentValues v=new ContentValues();
+          v.put("nombre",n); v.put("tipo",t);
+          v.put("icono",iconos[iconoSel.getSelectedItemPosition()]);
+          v.put("color",valoresColor[colorSel.getSelectedItemPosition()]);
+          db.insert("categorias_personalizadas",null,v);
+          cargarCategoriasPersonalizadas(); mostrar();
+          Toast.makeText(this,"Categoría creada 🏷️",Toast.LENGTH_SHORT).show();
+        }catch(Exception e){ registrarError("crear categoría",e);
+          Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show(); }
+      }).setNegativeButton("Cancelar",null).show();
+  }
+  void borrarCategoriaPersonalizada(String nombre,int tipo){
+    Cursor c=db.rawQuery("SELECT COUNT(*) FROM movimientos WHERE categoria=? AND tipo=?",
+      new String[]{nombre,""+tipo});
+    long usados=c.moveToFirst()?c.getLong(0):0; c.close();
+    if(usados>0){
+      dialogo("Categoría en uso","«"+nombre+"» tiene "+usados
+        +" movimiento(s). Edítalos a otra categoría antes de borrarla.");
+      return;
+    }
+    db.delete("categorias_personalizadas","nombre=? AND tipo=?",new String[]{nombre,""+tipo});
+    db.delete("presupuestos","categoria=?",new String[]{nombre});
+    cargarCategoriasPersonalizadas(); mostrar();
+    Toast.makeText(this,"Categoría borrada",Toast.LENGTH_SHORT).show();
   }
   void interruptorEn(LinearLayout padre,String etiqueta,boolean valor,java.util.function.Consumer<Boolean> alCambiar){
     padre.setGravity(Gravity.CENTER_VERTICAL); padre.setPadding(0,dp(10),0,dp(10));

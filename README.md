@@ -9,12 +9,12 @@ que consulta GitHub Releases.
 - **Repositorio:** https://github.com/josue5793/control-gastos-diarios (público, solo código; nunca datos)
 - **Descargas:** https://github.com/josue5793/control-gastos-diarios/releases
 - **Paquete:** `com.josue.gastos` · Android 8.0+ (API 26) · Java 17, sin Gradle, sin Kotlin, sin AndroidX
-- **Versión actual:** v2.0 (versionCode 11), ver `version.properties` · **Release Latest:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.0
+- **Versión actual:** v2.1 (versionCode 12), ver `version.properties` · **Release Latest:** https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.1
 
 ## Documentación
 
 - [PLAN.md](PLAN.md) — propósito, filosofía, flujo de trabajo, decisiones y pendientes.
-- [INFORME-TECNICO.md](INFORME-TECNICO.md) — informe técnico vigente (hasta v2.0): arquitectura, datos, seguridad, actualizador, tests y limitaciones.
+- [INFORME-TECNICO.md](INFORME-TECNICO.md) — informe técnico vigente (hasta v2.1): arquitectura, datos, seguridad, actualizador, tests y limitaciones.
 - [INFORME-TECNICO-v1.2.md](INFORME-TECNICO-v1.2.md) — informe histórico de la v1.2 (foto de ese momento; varias limitaciones ahí ya se corrigieron en v1.3).
 
 ## Historial de versiones
@@ -35,7 +35,8 @@ los datos, sin desinstalar.
 | v1.7 | 8 | 1 ene 2027 | Personalización en Configuración, tarjetas desplegables por categoría, ojo mostrar/ocultar saldo | [v1.7](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.7) |
 | v1.8 | 9 | 1 ene 2027 | Categorías propias de ingresos separadas de egresos, migración automática de datos, análisis de ingresos por categoría | [v1.8](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.8) |
 | v1.9 | 10 | 1 ene 2027 | Nueva carátula profesional elegante con colores vivos; 6 temas/paletas en Personalización, persistentes y con contraste AA | [v1.9](https://github.com/josue5793/control-gastos-diarios/releases/tag/v1.9) |
-| v2.0 | 11 | 1 ene 2027 | Visualización EER de SQLite dentro de la app, solo lectura y sin exponer montos/notas | [v2.0 Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.0) |
+| v2.0 | 11 | 1 ene 2027 | Visualización EER de SQLite dentro de la app, solo lectura y sin exponer montos/notas | [v2.0](https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.0) |
+| v2.1 | 12 | 1 ene 2027 | Presupuestos con alerta, meta de ahorro, recurrentes, búsqueda/filtros, importar/restaurar CSV, PDF mensual y categorías personalizadas | [v2.1 Latest](https://github.com/josue5793/control-gastos-diarios/releases/tag/v2.1) |
 
 ## MVP 1.0 (1 ene 2027)
 - Inicio: balance de hoy y del mes, ingresos/egresos, movimientos de hoy.
@@ -118,6 +119,16 @@ los datos, sin desinstalar.
 - Aclara la realidad del diseño: la única tabla física de negocio es `movimientos`; tipo y categoría son catálogos conceptuales en código, guardados desnormalizados y **sin llaves foráneas físicas**.
 - Sin animaciones, misma llave de firma, mismo SQLite `gastos.db`: instala encima de v1.9 conservando datos y preferencias. Sin Gradle, sin Kotlin, sin AndroidX. Tests 145/145.
 
+## v2.1 (1 ene 2027) — Presupuestos, ahorro, recurrentes y más
+- 🎯 **Presupuestos por categoría** de egreso (Configuración → Presupuestos): límite mensual, barra de progreso en Análisis, alerta en Inicio y al guardar cuando va al **80%** o alcanza el **100%**.
+- 🐷 **Meta de ahorro mensual** con apartado desde ingresos: tarjeta en Inicio y Análisis con progreso, faltante y balance del mes tras el apartado. El apartado vive en la tabla `ahorros` y no altera el balance de movimientos.
+- 🔁 **Recurrentes** semanales, quincenales o mensuales (Configuración → Recurrentes): al abrir la app se registran solos los vencidos y avanza la próxima fecha, en transacción.
+- 🔎 **Historial con búsqueda y filtros** por texto (nota/categoría/fecha dd/mm/aa), tipo y categoría, con conteo de resultados.
+- 📥 **Importar CSV** (agrega sin duplicar iguales) y **Restaurar CSV** (reemplaza todo, con confirmación) desde Configuración → Datos; formato `fecha,tipo,categoria,nota,monto`, con reporte de líneas con error. Categorías desconocidas del CSV se crean como personalizadas.
+- 📄 **Resumen mensual en PDF** (Análisis o Datos): totales, ahorro, presupuestos, categorías y movimientos del mes, guardado donde elijas.
+- 🏷️ **Categorías personalizadas** de ingreso/egreso con icono y color (Configuración → Categorías personalizadas); aparecen al registrar y en análisis/filtros. No se puede borrar una en uso.
+- 🗄️ Migración **aditiva y segura**: tablas nuevas `presupuestos`, `recurrentes`, `categorias_personalizadas` y `ahorros` con `CREATE TABLE IF NOT EXISTS`; `movimientos` no se toca. Misma llave de firma: instala encima de v2.0 conservando datos. Sin Gradle, sin Kotlin, sin AndroidX, sin animaciones. Tests 187/187.
+
 ## Privacidad y seguridad (resumen)
 
 - Sin cuenta, sin servidor propio, sin analítica, sin publicidad, sin rastreadores.
@@ -140,12 +151,12 @@ cd ~/workspace/control-gastos
 # Verificación manual opcional:
 export PATH=$HOME/workspace/android-tools/jdk17/bin:$PATH
 BT=~/workspace/android-tools/sdk/build-tools/34.0.0
-$BT/apksigner verify --verbose --print-certs gastos-diarios-2.0.apk
-$BT/aapt2 dump badging gastos-diarios-2.0.apk | head -1
-sha256sum gastos-diarios-2.0.apk
+$BT/apksigner verify --verbose --print-certs gastos-diarios-2.1.apk
+$BT/aapt2 dump badging gastos-diarios-2.1.apk | head -1
+sha256sum gastos-diarios-2.1.apk
 ```
 
-Tests: `tests/TestCalculos.java` (145/145 en v2.0; los ejecuta `compilar.sh`).
+Tests: `tests/TestCalculos.java` (187/187 en v2.1; los ejecuta `compilar.sh`).
 
 ## Publicación (disciplina de release)
 
@@ -157,5 +168,5 @@ Tests: `tests/TestCalculos.java` (145/145 en v2.0; los ejecuta `compilar.sh`).
 
 ## Pendiente
 
-- Prueba en teléfono de v2.0: actualizar encima (o vía actualizador), abrir Configuración → Datos → Ver diagrama EER de la BD, confirmar entidades/relaciones/campos legibles y que no aparecen montos ni notas (y de paso carátula/temas v1.9).
-- Mejoras candidatas (sin construir hasta que Josué lo pida): confirmación + deshacer al borrar, búsqueda/filtros en historial, importar/restaurar CSV, cifrado de la BD con AndroidKeyStore. Ver [PLAN.md](PLAN.md).
+- Prueba en teléfono de v2.1: actualizar encima, poner meta y apartar, poner un presupuesto y registrar un egreso de esa categoría, crear un recurrente vencido, buscar en Historial, importar un CSV de prueba, guardar el PDF mensual y crear una categoría personalizada.
+- Mejoras candidatas (sin construir hasta que Josué lo pida): confirmación + deshacer al borrar, cifrado de la BD con AndroidKeyStore. Ver [PLAN.md](PLAN.md).

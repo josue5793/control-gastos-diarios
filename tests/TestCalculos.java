@@ -109,6 +109,60 @@ public class TestCalculos{
     ok(EsquemaBd.RELACIONES[0].contains("1")&&EsquemaBd.RELACIONES[0].contains("N"));
     ok(EsquemaBd.descripcionAccesible().contains("no tablas"));
     ok(!EsquemaBd.descripcionAccesible().contains("Capital inicial"));
+    // v2.1 presupuestos y ahorro
+    eq(0,Funciones21.porcentaje(500,0));
+    eq(50,Funciones21.porcentaje(50000,100000));
+    eq(150,Funciones21.porcentaje(150000,100000));
+    eq(0,Funciones21.nivelAlerta(70000,100000));
+    eq(1,Funciones21.nivelAlerta(80000,100000));
+    eq(2,Funciones21.nivelAlerta(100000,100000));
+    eq(0,Funciones21.nivelAlerta(999999,0));
+    eq(40000,Funciones21.faltante(100000,60000));
+    eq(0,Funciones21.faltante(100000,120000));
+    eq(60,Funciones21.progresoAhorro(100000,60000));
+    eq(100,Funciones21.progresoAhorro(100000,120000));
+    // v2.1 recurrentes
+    eq("2027-01-08",Funciones21.siguienteFecha("2027-01-01","semanal"));
+    eq("2027-01-16",Funciones21.siguienteFecha("2027-01-01","quincenal"));
+    eq("2027-02-28",Funciones21.siguienteFecha("2027-01-31","mensual"));
+    eq("2027-03-28",Funciones21.siguienteFecha("2027-02-28","mensual"));
+    eq("2028-01-15",Funciones21.siguienteFecha("2027-12-15","mensual"));
+    eq("2027-02-01",Funciones21.siguienteFecha("2027-01-25","semanal"));
+    ok(Funciones21.vencido("2027-01-01","2027-01-01"));
+    ok(!Funciones21.vencido("2027-01-02","2027-01-01"));
+    ok(Funciones21.frecuenciaValida("mensual")&&!Funciones21.frecuenciaValida("diaria"));
+    // v2.1 categorías personalizadas
+    eq("Mascotas",Funciones21.nombreCategoriaValido("  Mascotas "));
+    eq("Comida fuera",Funciones21.nombreCategoriaValido("Comida   fuera"));
+    n++; try{ Funciones21.nombreCategoriaValido("x"); throw new AssertionError("debió rechazar nombre corto"); }
+    catch(IllegalArgumentException esperado){}
+    n++; try{ Funciones21.nombreCategoriaValido("A,B"); throw new AssertionError("debió rechazar coma"); }
+    catch(IllegalArgumentException esperado){}
+    // v2.1 filtro historial
+    ok(Funciones21.coincideFiltro(0,"Comida","Tacos","2027-01-01","tacos",-1,""));
+    ok(Funciones21.coincideFiltro(0,"Comida","Tacos","2027-01-01","01/01/27",0,"Comida"));
+    ok(!Funciones21.coincideFiltro(0,"Comida","Tacos","2027-01-01","",1,""));
+    ok(!Funciones21.coincideFiltro(1,"Sueldo","","2027-01-01","",-1,"Comida"));
+    ok(Funciones21.coincideFiltro(1,"Sueldo","","2027-01-01","",-1,""));
+    // v2.1 CSV importar/restaurar
+    Funciones21.ResultadoCsv csv=Funciones21.parsearCsv(
+      "fecha,tipo,categoria,nota,monto\n"
+      +"2027-01-01,ingreso,Sueldo,Quincena,1500.00\n"
+      +"02/01/27,egreso,Comida,\"Tacos, con todo\",150.50\n"
+      +"2027-01-03,egreso,Mascotas,Croquetas,300\n");
+    eq(3,csv.filas.size()); eq(0,csv.errores.size());
+    eq(150000,csv.filas.get(0).monto); eq(1,csv.filas.get(0).tipo);
+    eq("2027-01-02",csv.filas.get(1).fecha);
+    eq("Tacos, con todo",csv.filas.get(1).nota);
+    eq("Mascotas",csv.filas.get(2).categoria);
+    Funciones21.ResultadoCsv csvMal=Funciones21.parsearCsv(
+      "fecha,tipo,categoria,nota,monto\n2027-13-01,egreso,Comida,X,10\n"
+      +"2027-01-01,otro,Comida,X,10\n2027-01-01,egreso,Comida,X,abc\n");
+    eq(0,csvMal.filas.size()); eq(3,csvMal.errores.size());
+    Funciones21.ResultadoCsv csvSinEnc=Funciones21.parsearCsv("2027-01-01,1,Ventas,,200\n");
+    eq(1,csvSinEnc.filas.size()); eq(20000,csvSinEnc.filas.get(0).monto);
+    eq("enero 2027",Funciones21.nombreMes("2027-01"));
+    eq("diciembre 2026",Funciones21.nombreMes("2026-12"));
     System.out.println("TESTS_OK "+n+"/"+n);
   }
 }
